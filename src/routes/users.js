@@ -89,7 +89,7 @@ function save(req, res, id) {
       if (pw) db.prepare('UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE id = ?').run(bcrypt.hashSync(pw, 10), id);
       h.audit(req, 'UPDATE', 'users', id, { ...data, password_reset: !!pw });
     } else {
-      const r = db.prepare('INSERT INTO users(username, password_hash, name, role, branch_id, phone, email, active, must_change_pw) VALUES (?,?,?,?,?,?,?,?,1)')
+      const r = db.prepare('INSERT INTO users(username, password_hash, name, role, branch_id, phone, email, active, must_change_pw) VALUES (?,?,?,?,?,?,?,?,0)')
         .run(data.username, bcrypt.hashSync(pw, 10), data.name, data.role, data.branch_id, data.phone, data.email, data.active);
       h.audit(req, 'CREATE', 'users', r.lastInsertRowid, data);
     }
