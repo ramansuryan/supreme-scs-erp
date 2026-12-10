@@ -22,6 +22,9 @@ const upload = multer({
 });
 
 router.get('/', requirePerm('ops', 'reports'), (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   const q = String(req.query.q || '').trim();
   const show = req.query.show === 'all' ? 'all' : 'pending';
   const tab = req.query.tab === 'entry' ? 'entry' : 'search';
