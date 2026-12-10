@@ -253,6 +253,15 @@ const grExtraColumns = {
   mkt_executive: 'TEXT',
   input_dimensions: 'INTEGER NOT NULL DEFAULT 0',
   input_multiple_rate: 'INTEGER NOT NULL DEFAULT 0',
+  pod_received_type: 'TEXT',
+  pod_delivery_by: 'TEXT',
+  pod_relation: 'TEXT',
+  pod_grn_no: 'TEXT',
+  pod_id_proof_type: 'TEXT',
+  pod_id_proof_no: 'TEXT',
+  pod_with_sign: 'INTEGER NOT NULL DEFAULT 0',
+  pod_with_stamp: 'INTEGER NOT NULL DEFAULT 0',
+  pod_direct_delivery: 'INTEGER NOT NULL DEFAULT 0',
 };
 const grColumnsNow = db.prepare('PRAGMA table_info(grs)').all();
 for (const [column, definition] of Object.entries(grExtraColumns)) {

@@ -38,9 +38,18 @@ function owner(req, entity, id) {
     return { title: `Damage claim — ${c.manifest_no}`, sub: 'Arrival damage claim documents', back: `/arrival/inscan-long-route?tab=arrived`,
       canAdd: !c.cancelled, canRemove: h.can(u, 'manifest_cancel') };
   }
+  if (entity === 'pod') {
+    const g = db.prepare('SELECT * FROM grs WHERE id = ?').get(id);
+    if (!g) throw userError('POD not found', 404);
+    if (!h.can(u, 'ops')) throw userError('Your role does not have access to POD documents.', 403);
+    if (!h.allBranches(u) && g.dest_branch_id !== req.session.branchId && g.origin_branch_id !== req.session.branchId)
+      throw userError('This POD belongs to another branch.', 403);
+    return { title: `POD — ${g.gr_no}`, sub: 'POD supporting documents', back: `/pod?tab=entry&id=${g.id}`,
+      canAdd: true, canRemove: h.can(u, 'ops') };
+  }
   throw userError('Not found', 404);
 }
-const entityOf = (e) => { if (!['expense', 'voucher', 'agreement', 'arrival_claim'].includes(e)) throw userError('Not found', 404); return e; };
+const entityOf = (e) => { if (!['expense', 'voucher', 'agreement', 'arrival_claim', 'pod'].includes(e)) throw userError('Not found', 404); return e; };
 
 router.get('/file/:fid', (req, res) => {
   const a = att.get(req.params.fid);
