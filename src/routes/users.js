@@ -8,6 +8,9 @@ const { requirePerm, userError } = require('../lib/auth');
 router.use(requirePerm('users'));
 
 router.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   const rows = db.prepare(`SELECT u.*, b.name AS branch_name FROM users u LEFT JOIN branches b ON b.id = u.branch_id ORDER BY u.active DESC, u.name`).all();
   res.render('users/list', { title: 'Users & Roles', rows });
 });
