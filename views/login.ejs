@@ -6,8 +6,38 @@
   <title>Login · <%= company.name %></title>
   <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=animated-login-2">
   <link rel="icon" href="data:,">
+  <style>
+    html,body.login-screen{width:100%;min-height:100vh;margin:0}
+    body.login-screen{overflow-x:hidden;color:#ecf2e8;background:radial-gradient(circle at 68% 40%,rgba(91,184,80,.12),transparent 30%),radial-gradient(circle at 25% 75%,rgba(40,125,130,.14),transparent 28%),#07101f;font-family:Arial,sans-serif}
+    .login-grid{position:fixed;inset:0;opacity:.14;background-image:linear-gradient(rgba(126,225,120,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(126,225,120,.09) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+    .login-stage{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 16px;box-sizing:border-box}
+    .login-heading{text-align:center;margin:0 0 18px}
+    .login-kicker{margin-bottom:5px;color:#718294;font-size:11px;letter-spacing:.42em}
+    .login-heading h1{margin:0;color:#fff;font-size:58px;line-height:.95;font-weight:800;letter-spacing:-.04em}
+    .login-heading h1 span{display:block;color:#62dc64}
+    .login-card{width:min(440px,calc(100vw - 32px));max-width:440px;padding:26px 34px 22px;border:1px solid rgba(163,226,157,.24);border-radius:22px;background:linear-gradient(145deg,rgba(153,181,126,.24),rgba(21,47,48,.78)),rgba(10,25,34,.88);box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(18px);box-sizing:border-box}
+    .login-brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+    .login-brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:#75da70;border:1px solid rgba(117,218,112,.38);background:rgba(84,182,91,.08)}
+    .login-brand strong,.login-brand small{display:block}.login-brand strong{font-size:13px}.login-brand small{font-size:10px;color:#91a1aa}
+    .login-card h2{margin:0 0 4px;font-size:26px}.login-subtitle{margin:0 0 18px;color:#96a7a5;font-size:13px}
+    .login-field{display:block;margin:0 0 14px}.login-field>span{display:flex;justify-content:space-between;margin-bottom:6px;color:#9eaaa8;font-size:12px}
+    .login-reset{border:0;padding:0;background:none;color:#69df75;font-size:11px}
+    .login-input-wrap{height:48px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid rgba(184,216,180,.22);border-radius:10px;background:rgba(3,13,19,.38);box-sizing:border-box}
+    .login-input-wrap input{flex:1;min-width:0;height:46px;border:0;outline:0;background:transparent;color:#f5faf2;font-size:13px}
+    .login-input-wrap>i{color:#83918e}.login-eye{border:0;background:transparent;color:#91a19d}
+    .login-remember{display:flex;align-items:center;gap:8px;margin:2px 0 16px;color:#9aa8a5;font-size:12px}.login-remember input{position:absolute;opacity:0}
+    .login-remember span{width:15px;height:15px;display:grid;place-items:center;border:1px solid #65736f;border-radius:3px}.login-remember input:checked+span{background:#70da70;color:#08200c}
+    .login-submit{width:100%;height:48px;border:0;border-radius:24px;color:#08190b;background:linear-gradient(100deg,#66ce68,#91e45d);font-weight:700}
+    .login-footer{margin-top:16px;text-align:center;color:#71817e;font-size:12px}.login-footer a{color:#70cf78;text-decoration:none}
+    .login-shortcuts{margin-top:14px;color:#63747c;font-size:10px}.login-shortcuts span{padding:3px 6px;border:1px solid rgba(120,155,155,.18);border-radius:4px}
+    .login-success{position:fixed;z-index:100;inset:0;display:none;place-items:center;background:rgba(4,12,24,.78)}.login-success.show{display:grid}
+    .login-success-card{width:min(430px,calc(100vw - 32px));min-height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(161,215,126,.32);border-radius:24px;background:rgba(8,22,32,.96);box-sizing:border-box}
+    .login-success-ring{width:82px;height:82px;display:grid;place-items:center;border-radius:50%;color:#08230d;background:#76de64;font-size:38px}
+    .login-success-card button{width:calc(100% - 48px);height:48px;border:0;border-radius:24px;background:linear-gradient(100deg,#66ce68,#9ae264);font-weight:700}
+    @media(max-width:600px){.login-heading h1{font-size:40px}.login-card{padding:22px 20px}.login-stage{justify-content:flex-start;padding-top:36px}}
+  </style>
 </head>
 <body class="login-screen">
   <div class="login-orb login-orb-one"></div>
@@ -88,6 +118,6 @@
     </section>
   </div>
 
-  <script src="/static/js/login.js"></script>
+  <script src="/static/js/login.js?v=animated-login-2"></script>
 </body>
 </html>
