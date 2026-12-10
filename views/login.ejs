@@ -1,17 +1,93 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Login · <%= company.name %></title>
-<link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
-<link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
-<link rel="stylesheet" href="/static/css/app.css"><link rel="icon" href="data:,"></head>
-<body><div class="login-wrap"><div class="card login-card shadow"><div class="card-body p-4">
-  <div class="text-center mb-3"><i class="bi bi-truck fs-1 text-danger"></i><h1 class="h5 mt-2 mb-0"><%= company.name %></h1><div class="text-muted small">Logistics ERP</div></div>
-  <% if (error) { %><div class="alert alert-danger py-2"><%= error %></div><% } %>
-  <form method="post" action="/login">
-    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-    <div class="mb-2"><label class="form-label">Username</label><input class="form-control" name="username" autofocus required autocomplete="username"></div>
-    <div class="mb-3"><label class="form-label">Password</label><input class="form-control" type="password" name="password" required autocomplete="current-password"></div>
-    <button class="btn btn-danger w-100">Log in</button>
-  </form>
-  <div class="text-center mt-3 small"><a href="/track">Track a consignment</a></div>
-</div></div></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · <%= company.name %></title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="data:,">
+</head>
+<body class="login-screen">
+  <div class="login-orb login-orb-one"></div>
+  <div class="login-orb login-orb-two"></div>
+  <div class="login-grid"></div>
+  <div class="login-stars" aria-hidden="true"></div>
+
+  <main class="login-stage">
+    <div class="login-heading">
+      <div class="login-kicker">SUPREME SCS · ERP</div>
+      <h1>Catch the <span>Button</span></h1>
+    </div>
+
+    <section class="login-card">
+      <div class="login-brand">
+        <div class="login-brand-mark"><i class="bi bi-truck"></i></div>
+        <div>
+          <strong><%= company.name %></strong>
+          <small>Logistics ERP</small>
+        </div>
+      </div>
+
+      <h2>Welcome back</h2>
+      <p class="login-subtitle">Enter your credentials to continue.</p>
+
+      <% if (error) { %><div class="login-error"><i class="bi bi-exclamation-circle"></i><%= error %></div><% } %>
+
+      <form id="loginForm" method="post" action="/login">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="next" value="<%= next %>">
+
+        <label class="login-field">
+          <span>Username</span>
+          <div class="login-input-wrap">
+            <i class="bi bi-person"></i>
+            <input name="username" placeholder="Enter username" autofocus required autocomplete="username">
+          </div>
+        </label>
+
+        <label class="login-field">
+          <span>Password <button type="button" id="passwordReset" class="login-reset">Reset if forgotten</button></span>
+          <div class="login-input-wrap">
+            <i class="bi bi-lock"></i>
+            <input id="passwordInput" name="password" type="password" placeholder="Enter password" required autocomplete="current-password">
+            <button type="button" id="passwordToggle" class="login-eye" aria-label="Show password"><i class="bi bi-eye-slash"></i></button>
+          </div>
+        </label>
+
+        <label class="login-remember">
+          <input type="checkbox" name="remember">
+          <span><i class="bi bi-check"></i></span>
+          Keep me signed in
+        </label>
+
+        <button id="loginSubmit" class="login-submit" type="submit">
+          <span class="login-submit-label">Sign in</span>
+          <span class="login-spinner"></span>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span>Need access?</span>
+        <a href="/track">Track a consignment</a>
+      </div>
+    </section>
+
+    <div class="login-shortcuts"><span>Tab</span> focus <i></i><span>Enter</span> sign in</div>
+  </main>
+
+  <div id="loginSuccess" class="login-success" aria-hidden="true">
+    <div id="confetti" class="login-confetti"></div>
+    <section class="login-success-card">
+      <div class="login-success-ring"><i class="bi bi-check-lg"></i></div>
+      <h2>You're in!</h2>
+      <p>Signed in successfully</p>
+      <button id="dashboardButton" type="button">Go to dashboard <i class="bi bi-arrow-right"></i></button>
+      <small>Redirecting...</small>
+    </section>
+  </div>
+
+  <script src="/static/js/login.js"></script>
+</body>
+</html>
