@@ -1,0 +1,42 @@
+<%- include('../partials/print-head') %>
+<% copies.forEach((copy, ci) => { %>
+<div class="doc my-3" style="<%= ci < copies.length - 1 ? 'page-break-after: always' : '' %>">
+  <table class="noborder"><tr>
+    <td style="width:65%"><h2><%= company.name %></h2><div><%= company.address %></div><div>GSTIN: <%= company.gstin || '—' %> · Ph: <%= company.phone || '' %></div></td>
+    <td class="text-end"><b>CONSIGNMENT NOTE</b><br><span class="badge text-bg-dark"><%= copy %></span><br>GR No: <b><%= g.gr_no %></b><br>Date: <b><%= h.fmtDate(g.gr_date) %></b></td>
+  </tr></table>
+  <table class="mt-2">
+    <tr><th style="width:50%">From: <%= g.origin_name %></th><th>To: <%= g.dest_name %></th></tr>
+    <tr><td><b>Consignor:</b> <%= g.consignor_name %><br><%= g.consignor_address || '' %><br>GSTIN: <%= g.consignor_gstin || '—' %></td>
+        <td><b>Consignee:</b> <%= g.consignee_name %><br><%= g.consignee_address || '' %><br>GSTIN: <%= g.consignee_gstin || '—' %> · Ph: <%= g.consignee_phone || '' %></td></tr>
+  </table>
+  <table class="mt-2">
+    <tr><th>Packages</th><th>Content</th><th>Packing</th><th>Actual wt</th><th>Volumetric wt</th><th>Charged wt</th></tr>
+    <% g.packageRows.forEach((p) => { %><tr><td><%= p.packages || 0 %></td><td><%= p.content || '' %></td><td><%= p.packing || '' %></td><td><%= p.actual_weight || 0 %> kg</td><td><%= p.volumetric_weight || 0 %> kg</td><td><%= p.charged_weight || 0 %> kg</td></tr><% }) %>
+  </table>
+  <table class="mt-2">
+    <tr><th>Invoice #</th><th>Date</th><th>Value</th><th>E-way bill #</th><th>E-way bill date</th><th>Valid upto</th></tr>
+    <% g.invoiceRows.forEach((i) => { %><tr><td><%= i.invoice_no || '' %></td><td><%= i.invoice_date ? h.fmtDate(i.invoice_date) : '' %></td><td>₹<%= h.money(i.value || 0) %></td><td><%= i.ewaybill_no || '' %></td><td><%= i.ewaybill_date ? h.fmtDate(i.ewaybill_date) : '' %></td><td><%= i.valid_upto ? h.fmtDate(i.valid_upto) : '' %></td></tr><% }) %>
+  </table>
+  <table class="mt-2">
+    <tr><th>Pickup / delivery</th><th>Service / load</th><th>Vehicle / route</th><th>Private mark / PO</th><th>COD / Insurance</th></tr>
+    <tr><td><%= g.pickup_from || g.origin_name %> / <%= g.delivery_point || g.dest_name %></td><td><%= g.service_product || '—' %> / <%= g.load_type || '—' %></td><td><%= g.vehicle_number || '—' %> / <%= g.route || '—' %></td><td><%= g.private_mark_seal || '—' %> / <%= g.po_reference || '—' %></td><td><%= g.cod_required ? '₹' + h.money(g.cod_amount) : 'No' %> / ₹<%= h.money(g.insurance_amount) %></td></tr>
+  </table>
+  <table class="mt-2"><tr>
+    <td style="width:55%"><b>Payment:</b> <%= PAYMENT_TYPES[g.payment_type] %><br><b>Billing party:</b> <%= g.customer_name || '—' %><br>
+      <b>GST payable by:</b> <%= g.gst_paid_by %><%= g.gst_paid_by !== 'TRANSPORTER' ? ' under reverse charge' : '' %><br>
+      <% if (g.remarks) { %><b>Remarks:</b> <%= g.remarks %><br><% } %>
+      <% if (g.special_instruction) { %><b>Special instruction:</b> <%= g.special_instruction %><br><% } %>
+      <div class="small mt-2" style="white-space:pre-line"><%= company.terms %></div></td>
+    <td><table>
+      <% if (g.payment_type === 'TBB' && copy === 'CONSIGNEE COPY') { %><tr><td colspan="2" class="text-center">FREIGHT: TBB</td></tr><% } else { %>
+      <tr><td>Freight</td><td class="text-end"><%= h.money(g.freight) %></td></tr>
+      <tr><td>Other charges</td><td class="text-end"><%= h.money(g.sub_total - g.freight) %></td></tr>
+      <tr><td>GST</td><td class="text-end"><%= h.money(g.gst_amount) %></td></tr>
+      <tr><th>Total</th><th class="text-end">₹ <%= h.money(g.total) %></th></tr><% } %>
+    </table></td>
+  </tr></table>
+  <table class="noborder mt-4"><tr><td>Receiver's signature & stamp</td><td class="text-end">For <%= company.name %><br><br>Booking clerk: <%= g.created_by_name || '' %></td></tr></table>
+</div>
+<% }) %>
+<%- include('../partials/print-foot') %>

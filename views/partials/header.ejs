@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %><%= company ? company.name : 'ERP' %></title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=goods-arrival-1">
+  <link rel="icon" href="data:,">
+</head>
+<body class="<%= path === '/gr' || path === '/gr/new' || path === '/gr/manual' || /^\/gr\/\d+\/edit$/.test(path) ? 'gr-legacy-page' : path === '/manifest' || path === '/manifest/new' ? 'manifest-legacy-page' : path === '/lhc' || path === '/lhc/new' || path === '/lhc/pending' ? 'lhc-legacy-page' : path === '/arrival/inscan-long-route' || path === '/arrival/vehicle-arrival' || path === '/arrival/goods' ? 'arrival-legacy-page' : '' %>">
+<%
+  const menu = [
+    { label: 'Dashboard', icon: 'speedometer2', href: '/' },
+    { section: 'Operations', perm: 'ops', items: [
+      { label: 'New Booking (GR)', icon: 'plus-square', href: '/gr/new' },
+      { label: 'GR List / Enquiry', icon: 'card-list', href: '/gr' },
+      { label: 'Delivery Run Sheet', icon: 'signpost-split', href: '/drs' },
+      { label: 'POD Entry', icon: 'clipboard-check', href: '/pod' },
+    ]},
+    { section: '02. DESPATCH', perm: ['ops', 'lhc', 'lhc_pay', 'reports'], items: [
+      { label: 'MANIFEST', icon: 'truck', href: '/manifest', perm: ['ops', 'lhc', 'reports'] },
+      { label: 'THC - TRUCK HIRE CONTRACT', icon: 'receipt', href: '/lhc', perm: ['lhc', 'lhc_pay', 'reports'] },
+    ]},
+    { section: '03. ARRIVAL', arrival: true, perm: 'ops', items: [
+      { label: '1. INSCAN LONG ROUTE', icon: 'upc-scan', href: '/arrival/inscan-long-route' },
+      { label: '1. VEHICLE ARRIVAL', icon: 'truck', href: '/arrival/vehicle-arrival' },
+      { label: '2. GOODS ARRIVAL', icon: 'box-arrow-in-down', href: '/arrival/goods' },
+    ]},
+    { section: 'Lorry Hire', perm: ['lhc', 'lhc_pay'], items: [
+      { label: 'Pending Payments', icon: 'cash-coin', href: '/lhc/payments' },
+      { label: 'Freight Payment Advice (FPA)', icon: 'cash-stack', href: '/fpa' },
+    ]},
+    { section: 'Accounts', perm: ['billing', 'receipts', 'credit_hold', 'credit_notes', 'cn_approve', 'einvoice'], items: [
+      { label: 'Generate Bill', icon: 'file-earmark-plus', href: '/billing/new', perm: 'billing' },
+      { label: 'Bills', icon: 'files', href: '/billing', perm: 'billing' },
+      { label: 'Money Receipts', icon: 'wallet2', href: '/receipts', perm: 'receipts' },
+      { label: 'Credit / Debit Notes', icon: 'arrow-down-up', href: '/notes', perm: ['credit_notes', 'cn_approve'] },
+      { label: 'E-invoice', icon: 'qr-code', href: '/einvoice', perm: 'einvoice' },
+      { label: 'Outstanding', icon: 'hourglass-split', href: '/reports/outstanding', perm: 'billing' },
+      { label: 'Credit control', icon: 'speedometer', href: '/credit', perm: ['credit_hold', 'billing'] },
+    ]},
+    { section: 'Books of account', perm: ['accounts', 'expenses', 'expense_approve'], items: [
+      { label: 'Accounts home', icon: 'journal-bookmark', href: '/accounts', perm: 'accounts' },
+      { label: 'Vouchers / day book', icon: 'journal-text', href: '/accounts/vouchers', perm: 'accounts' },
+      { label: 'Ledgers', icon: 'book', href: '/accounts/ledgers', perm: 'accounts' },
+      { label: 'Cash & bank books', icon: 'bank', href: '/accounts/books', perm: 'accounts' },
+      { label: 'Bank reconciliation', icon: 'check2-square', href: '/brs', perm: 'accounts' },
+      { label: 'UTR updation', icon: 'upc-scan', href: '/brs/utr', perm: 'accounts' },
+      { label: 'Cost centres', icon: 'diagram-3-fill', href: '/costcentre', perm: 'accounts' },
+      { label: 'P&L by cost centre', icon: 'table', href: '/costcentre/report', perm: 'accounts' },
+      { label: 'Lorry hire → cost centres', icon: 'truck', href: '/costcentre/lhc', perm: 'accounts' },
+      { label: 'Expenses & petty cash', icon: 'receipt-cutoff', href: '/expenses', perm: ['expenses', 'expense_approve'] },
+      { label: 'Trial balance', icon: 'list-columns', href: '/accounts/trial-balance', perm: 'accounts' },
+      { label: 'Profit & loss', icon: 'graph-up', href: '/accounts/pl', perm: 'accounts' },
+      { label: 'Balance sheet', icon: 'columns-gap', href: '/accounts/balance-sheet', perm: 'accounts' },
+    ]},
+    { section: 'GST & TDS', perm: ['gst', 'tds'], items: [
+      { label: 'GST returns calendar', icon: 'calendar-check', href: '/gst', perm: 'gst' },
+      { label: 'GSTR-1', icon: 'file-earmark-text', href: '/gst/gstr1', perm: 'gst' },
+      { label: 'GSTR-2B reconciliation', icon: 'arrow-left-right', href: '/gst/2b', perm: 'gst' },
+      { label: 'GSTR-3B & knock-off', icon: 'file-earmark-check', href: '/gst/gstr3b', perm: 'gst' },
+      { label: 'GST state-wise', icon: 'map', href: '/gst/state-wise', perm: 'gst' },
+      { label: 'TDS dashboard', icon: 'percent', href: '/tds', perm: 'tds' },
+      { label: 'TDS register', icon: 'list-ul', href: '/tds/register', perm: 'tds' },
+      { label: 'TDS head-wise', icon: 'diagram-3', href: '/tds/heads', perm: 'tds' },
+      { label: 'Form 140 (quarterly)', icon: 'calendar3', href: '/tds/quarterly', perm: 'tds' },
+      { label: 'TDS challans', icon: 'bank2', href: '/tds/challans', perm: 'tds' },
+    ]},
+    { section: 'Warehouse', perm: ['warehouse', 'accounts', 'masters', 'agreements'], items: [
+      { label: 'Warehouses & client space', icon: 'building-gear', href: '/warehouse' },
+      { label: 'Warehouse cost allocation', icon: 'pie-chart', href: '/warehouse/report' },
+      { label: 'Agreements & renewals', icon: 'calendar-x', href: '/warehouse/agreements', perm: 'agreements' },
+    ]},
+    { section: 'Masters', perm: ['masters', 'masters_ops', 'masters_acc'], items: [
+      { label: 'Branches', icon: 'building', href: '/masters/branches' },
+      { label: 'Customers', icon: 'people', href: '/masters/customers' },
+      { label: 'Tariffs / contracts', icon: 'tags', href: '/tariff' },
+      { label: 'Vendors', icon: 'person-badge', href: '/masters/vendors' },
+      { label: 'Vehicles', icon: 'truck-front', href: '/masters/vehicles' },
+      { label: 'Drivers', icon: 'person-vcard', href: '/masters/drivers' },
+    ]},
+    { section: 'Reports', perm: 'reports', items: [
+      { label: 'All Reports', icon: 'bar-chart', href: '/reports' },
+    ]},
+    { section: 'Admin', perm: ['users', 'import'], items: [
+      { label: 'Users', icon: 'people-fill', href: '/users', perm: 'users' },
+      { label: 'Roles & rights', icon: 'shield-lock', href: '/users/roles', perm: 'users' },
+      { label: 'Import data', icon: 'upload', href: '/import', perm: 'import' },
+      { label: 'Audit trail', icon: 'shield-check', href: '/audit', perm: 'audit' },
+      { label: 'Company Settings', icon: 'gear', href: '/settings', perm: 'users' },
+    ]},
+  ];
+  const allowed = (p) => !p || (Array.isArray(p) ? p.some(can) : can(p));
+  // highlight only the most specific menu entry that matches the current page
+  const hrefs = menu.flatMap(m => m.items ? m.items.map(i => i.href) : [m.href]);
+  const matches = (href) => href === '/' ? path === '/' : (path === href || path.startsWith(href + '/'));
+  const best = hrefs.filter(matches).sort((a, b) => b.length - a.length)[0];
+  const active = (href) => href === best;
+%>
+<div class="app">
+  <nav class="sidebar no-print" id="sidebar">
+    <div class="brand"><i class="bi bi-truck"></i> <span><%= company.name %></span></div>
+    <% menu.forEach(m => { if (m.section) { if (!allowed(m.perm)) return; %>
+      <% if (m.arrival) { %>
+        <details class="arrival-menu" open>
+          <summary class="arrival-menu-summary"><i class="bi bi-box-arrow-in-down"></i><span><%= m.section %></span><i class="bi bi-chevron-down arrival-menu-chevron"></i></summary>
+          <div class="arrival-menu-items">
+            <% m.items.forEach(i => { if (!allowed(i.perm)) return; %>
+              <a class="menu-link arrival-menu-link <%= active(i.href) ? 'active' : '' %>" href="<%= i.href %>"><i class="bi bi-<%= i.icon %>"></i> <%= i.label %></a>
+            <% }) %>
+          </div>
+        </details>
+      <% } else { %>
+        <div class="menu-section"><%= m.section %></div>
+        <% m.items.forEach(i => { if (!allowed(i.perm)) return; %>
+          <a class="menu-link <%= active(i.href) ? 'active' : '' %>" href="<%= i.href %>"><i class="bi bi-<%= i.icon %>"></i> <%= i.label %></a>
+        <% }) %>
+      <% } %>
+    <% } else { %>
+      <a class="menu-link <%= active(m.href) ? 'active' : '' %>" href="<%= m.href %>"><i class="bi bi-<%= m.icon %>"></i> <%= m.label %></a>
+    <% } }) %>
+    <div class="menu-section">Tracking</div>
+    <a class="menu-link" href="/track" target="_blank"><i class="bi bi-geo-alt"></i> Public GR Tracking</a>
+  </nav>
+  <div class="main">
+    <header class="topbar no-print">
+      <button class="btn btn-sm btn-outline-secondary d-lg-none" id="menuToggle" type="button"><i class="bi bi-list"></i></button>
+      <form class="d-flex gap-1 quick-search" action="/gr" method="get">
+        <input class="form-control form-control-sm" name="q" placeholder="Search GR / invoice / consignee" aria-label="Search GR">
+      </form>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <form method="post" action="/switch-branch" class="d-flex align-items-center gap-1">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <i class="bi bi-geo"></i>
+          <% if (allBranches) { %>
+            <select name="branch_id" class="form-select form-select-sm auto-submit" aria-label="Working branch">
+              <% branches.forEach(b => { %><option value="<%= b.id %>" <%= workingBranch && workingBranch.id === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %>
+            </select>
+          <% } else { %>
+            <span class="small fw-semibold"><%= workingBranch ? workingBranch.name : '' %></span>
+          <% } %>
+        </form>
+        <span class="small text-muted d-none d-md-inline">FY <%= h.fyLabel() %></span>
+        <div class="dropdown">
+          <button class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" type="button"><i class="bi bi-person-circle"></i> <%= user.name %></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-muted"><%= user.username %> · <%= h.ROLES[user.role]?.label %></span></li>
+            <li><a class="dropdown-item" href="/password">Change password</a></li>
+            <li><form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="dropdown-item">Log out</button></form></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    <main class="content">
+      <% if (agreementAlerts && agreementAlerts.length && !path.startsWith('/warehouse/agreement')) { const ex = agreementAlerts.filter(a => a.state === 'EXPIRED').length; %>
+        <div class="alert <%= ex ? 'alert-danger' : 'alert-warning' %> py-2 small d-flex justify-content-between align-items-center no-print"><span><i class="bi bi-calendar-x"></i> <b><%= agreementAlerts.length %> warehouse agreement<%= agreementAlerts.length > 1 ? 's' : '' %></b> <%= ex ? `(${ex} already expired)` : '' %> due for renewal: <%= agreementAlerts.slice(0, 3).map(a => `${a.warehouse_name} — ${a.party_name} (${a.state === 'EXPIRED' ? 'expired ' : 'expires '}${h.fmtDate(a.end_date)})`).join('; ') %><%= agreementAlerts.length > 3 ? ' …' : '' %></span>
+        <a class="btn btn-sm btn-outline-dark" href="/warehouse/agreements">Review</a></div>
+      <% } %>
+      <% if (flash) { %>
+        <div class="alert alert-<%= flash.type === 'error' ? 'danger' : flash.type %> alert-dismissible fade show no-print"><%= flash.msg %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+      <% } %>

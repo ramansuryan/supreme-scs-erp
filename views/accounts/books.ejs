@@ -1,0 +1,7 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Cash & bank books</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-primary" href="/accounts/vouchers/new?type=CONTRA">Transfer cash ↔ bank</a><a class="btn btn-sm btn-outline-primary" href="/accounts/ledgers/new">Add bank account</a></div></div>
+<div class="card"><table class="table table-sm table-hover mb-0"><thead><tr><th>Account</th><th>Type</th><th>Branch</th><th class="num">Balance today</th><th></th></tr></thead><tbody>
+<% rows.forEach(a => { %><tr><td><%= a.name %></td><td><%= a.kind === 'CASH' ? 'Cash book' : 'Bank book' %></td><td><%= a.branch_name || '' %></td><td class="num fw-semibold <%= a.bal < 0 ? 'text-danger' : '' %>"><%= h.money(a.bal) %></td><td><a href="/accounts/ledger/<%= a.id %>">Open book</a></td></tr><% }) %>
+</tbody></table></div>
+<p class="small text-muted mt-2">Every branch gets its own cash book. Cash collected on Paid / To-pay GRs and approved petty expenses go through it.</p>
+<%- include('../partials/footer') %>

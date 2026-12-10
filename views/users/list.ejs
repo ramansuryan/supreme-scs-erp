@@ -1,0 +1,12 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Users</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/users/roles">Roles & rights</a><a class="btn btn-sm btn-primary" href="/users/new"><i class="bi bi-plus"></i> Add user</a></div></div>
+<div class="row g-3">
+<div class="col-12"><div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Branch</th><th>Last login</th><th>Status</th></tr></thead>
+<tbody><% rows.forEach(r => { %><tr>
+  <td><a href="/users/<%= r.id %>"><%= r.username %></a></td><td><%= r.name %></td><td><%= h.ROLES[r.role]?.label || r.role %></td>
+  <td><%= r.branch_name %></td><td><%= r.last_login || '—' %></td>
+  <td><span class="badge <%= r.active ? 'text-bg-success' : 'text-bg-secondary' %>"><%= r.active ? 'Active' : 'Inactive' %></span></td>
+</tr><% }) %></tbody></table></div></div></div>
+</div>
+<%- include('../partials/footer') %>

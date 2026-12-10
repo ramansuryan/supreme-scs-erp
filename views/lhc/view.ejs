@@ -1,0 +1,97 @@
+<%- include('../partials/header') %>
+<% const splitBalance = l.balanceAllocations.length > 0; %>
+<div class="page-head"><h1>LHC <%= l.lhc_no %> <%- include('../partials/status', { s: l.status }) %><%- include('../partials/history', { ref: l.lhc_no }) %></h1>
+<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/lhc/<%= l.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a>
+<% if (can('lhc') && !l.cancelled && !l.payments.length) { %><form method="post" action="/lhc/<%= l.id %>/cancel" data-confirm="Cancel this challan?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel</button></form><% } %></div></div>
+<% if (fpa) { %><div class="alert alert-info small">This challan is in freight payment advice <b><%= fpa.fpa_no %></b>. It is paid through the FPA.</div><% } %>
+<% if (l.details.lhc_not_for_payment) { %><div class="alert alert-warning small">This challan is marked <b>LHC Not For Payment</b>; payment entry is disabled.</div><% } %>
+<div class="row g-3">
+<div class="col-lg-7">
+  <div class="card mb-3"><div class="card-body row g-3 small">
+    <div class="col-md-4"><div class="text-muted">Date</div><b><%= h.fmtDate(l.lhc_date) %></b></div>
+    <div class="col-md-4"><div class="text-muted">Vendor</div><b><%= l.vendor_name %></b><div>PAN <%= l.vendor_pan || '—' %></div></div>
+    <div class="col-md-4"><div class="text-muted">Bank</div><%= l.bank_name || '' %> <%= l.bank_ac || '' %> <%= l.bank_ifsc || '' %></div>
+    <div class="col-md-4"><div class="text-muted">Vehicle / driver</div><b><%= l.vehicle_no %></b> · <%= l.driver_name || '' %></div>
+    <div class="col-md-4"><div class="text-muted">Route</div><%= l.from_name || '' %> → <%= l.to_name || '' %></div>
+    <div class="col-md-4"><div class="text-muted">Manifest</div><%- l.manifest_id ? `<a href="/manifest/${l.manifest_id}">${l.manifest_no}</a> (${l.manifest_status})` : '—' %></div>
+  </div></div>
+  <% if (Object.values(l.details).some(v => v && typeof v !== 'object')) { %>
+  <div class="card mb-3"><div class="card-header">Despatch / vehicle details</div><div class="card-body row g-2 small">
+    <% [['Registration date', l.details.registration_date], ['Engine #', l.details.engine_no], ['Chassis #', l.details.chassis_no], ['Owner', l.details.owner_name],
+      ['Owner PAN', l.details.owner_pan], ['Owner contact', l.details.owner_phone], ['Financer', l.details.financer_name], ['Route', l.details.route],
+      ['Estimated arrival', `${l.details.estimated_arrival_date || ''} ${l.details.estimated_arrival_time || ''}`], ['Empty lorry weight', l.details.empty_vehicle_weight],
+      ['Dharam Kanta weight', l.details.weighbridge_weight], ['Charge weight', l.details.charge_weight], ['Rate', l.details.rate],
+      ['POD deposit branch', l.details.pod_deposit_branch_name], ['POD submission date', l.details.pod_submission_date], ['Seal #', l.details.seal_no]].forEach(([label, value]) => { if (value) { %>
+        <div class="col-md-4"><div class="text-muted"><%= label %></div><b><%= value %></b></div>
+    <% } }) %>
+    <% if (l.details.owner_address) { %><div class="col-12"><div class="text-muted">Owner address</div><%= l.details.owner_address %></div><% } %>
+    <% if (l.details.checklist && l.details.checklist.length) { %><div class="col-12"><div class="text-muted">Checklist</div><%= l.details.checklist.filter(x => x.attached === '1').map(x => x.particulars + (x.document_no ? ' (' + x.document_no + ')' : '')).join(', ') || 'No documents marked attached' %></div><% } %>
+  </div></div><% } %>
+  <div class="card mb-3"><div class="card-header">Payments</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Voucher</th><th>Type</th><th>Paying branch</th><th>Date</th><th>Mode</th><th>Ref</th><th class="num">Amount</th><th>By</th></tr></thead><tbody>
+  <% l.payments.forEach(p => { %><tr><td><%= p.voucher_no %></td><td><%= p.pay_type %></td><td><%= p.payment_branch_name || '' %></td><td><%= h.fmtDate(p.pay_date) %></td><td><%= p.mode %></td><td><%= p.ref_no || '' %></td><td class="num"><%= h.money(p.amount) %></td><td><%= p.user_name %></td></tr><% }) %>
+  <% if (!l.payments.length) { %><tr><td colspan="8" class="text-muted">No payments yet.</td></tr><% } %></tbody></table></div></div>
+  <% if (!splitBalance && can('lhc_pay') && !l.cancelled && l.balDone && l.outstanding > 0.005) { %><div class="alert alert-warning small">Balance already paid (<%= l.balDone.voucher_no %>). Only one balance payment is allowed per challan; ₹<%= h.money(l.outstanding) %> still shows as outstanding — settle it with a deduction or a journal entry.</div><% } %>
+  <% if (can('lhc_pay') && !l.cancelled && !l.details.lhc_not_for_payment && l.outstanding > 0.005 && !fpa && (splitBalance || !l.balDone)) { const isAdv = l.advance_due > 0.005; %>
+  <div class="card"><div class="card-header">Record <%= isAdv ? 'advance (ATH)' : 'balance (BTH)' %> payment <span class="small text-muted">— <%= isAdv ? 'one advance per challan' : (splitBalance ? 'pay each branch allocation once' : 'one full balance payment per challan') %><%= l.advDone ? '; advance paid by ' + l.advDone.voucher_no : '' %></span></div><div class="card-body">
+    <% if (!isAdv && l.manifest_id && l.manifest_status !== 'ARRIVED') { %><div class="alert alert-warning py-2 small">Balance can be paid after the vehicle arrives at destination.</div><% } %>
+    <% if (isAdv || !splitBalance) { %>
+    <form method="post" action="/lhc/<%= l.id %>/pay" class="row g-2" data-confirm="Record this payment?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pay_type" value="<%= isAdv ? 'ADVANCE' : 'BALANCE' %>">
+      <div class="col-md-3"><label class="form-label">Date</label><input type="date" class="form-control form-control-sm" name="pay_date" value="<%= today %>"></div>
+      <div class="col-md-3"><label class="form-label">Amount ₹</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="amount" value="<%= isAdv ? l.advance_due : l.outstanding %>" <%= isAdv ? '' : 'readonly' %>><% if (!isAdv) { %><div class="form-text">Paid once, in full</div><% } %></div>
+      <div class="col-md-3"><label class="form-label">Mode</label><select class="form-select form-select-sm" name="mode"><% ['NEFT/RTGS','UPI','CHEQUE','CASH','FUEL CARD'].forEach(x => { %><option><%= x %></option><% }) %></select></div>
+      <div class="col-md-3"><label class="form-label">UTR / cheque no.</label><input class="form-control form-control-sm" name="ref_no"></div>
+      <div class="col-md-6"><label class="form-label">Paid from (cash / bank ledger)</label><select class="form-select form-select-sm" name="account_id">
+        <% cashBank.forEach(a => { %><option value="<%= a.id %>" <%= a.kind === 'BANK' && a.system_key === 'BANK' ? 'selected' : '' %>><%= a.name %></option><% }) %></select></div>
+      <div class="col-md-6 d-flex align-items-end"><button class="btn btn-sm btn-success">Save payment</button></div>
+    </form>
+    <% } else { %>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Payable branch</th><th class="num">Allocated</th><th class="num">Paid</th><th class="num">Due</th><th>Payment</th></tr></thead><tbody>
+      <% l.balanceAllocations.forEach(allocation => { const mayPay = h.allBranches(user) || Number(workingBranch.id) === allocation.branch_id; %>
+      <tr><td><%= allocation.branch_name %></td><td class="num"><%= h.money(allocation.amount) %></td><td class="num"><%= h.money(allocation.paid) %></td><td class="num"><%= h.money(allocation.due) %></td><td>
+        <% if (allocation.due <= 0.005) { %><span class="text-success">Paid</span>
+        <% } else if (l.manifest_id && l.manifest_status !== 'ARRIVED') { %><span class="text-muted">Awaiting vehicle arrival</span>
+        <% } else if (!mayPay) { %><span class="text-muted">Pay from <%= allocation.branch_name %> branch</span>
+        <% } else { %><form method="post" action="/lhc/<%= l.id %>/pay" class="row g-1 align-items-end" data-confirm="Record this branch allocation payment?">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pay_type" value="BALANCE">
+          <input type="hidden" name="balance_branch_id" value="<%= allocation.branch_id %>"><input type="hidden" name="amount" value="<%= allocation.due %>">
+          <div class="col-sm-3"><input type="date" class="form-control form-control-sm" name="pay_date" value="<%= today %>" aria-label="Payment date"></div>
+          <div class="col-sm-3"><select class="form-select form-select-sm" name="mode" aria-label="Payment mode"><% ['NEFT/RTGS','UPI','CHEQUE','CASH','FUEL CARD'].forEach(x => { %><option><%= x %></option><% }) %></select></div>
+          <div class="col-sm-3"><input class="form-control form-control-sm" name="ref_no" placeholder="UTR / cheque no." aria-label="UTR or cheque number"></div>
+          <div class="col-sm-3"><select class="form-select form-select-sm" name="account_id" aria-label="Paid from"><% cashBank.forEach(a => { %><option value="<%= a.id %>" <%= a.kind === 'BANK' && a.system_key === 'BANK' ? 'selected' : '' %>><%= a.name %></option><% }) %></select></div>
+          <div class="col-12"><button class="btn btn-sm btn-success">Pay <%= h.money(allocation.due) %></button></div>
+        </form><% } %>
+      </td></tr><% }) %>
+    </tbody></table></div>
+    <% } %>
+  </div></div>
+  <% } %>
+</div>
+<div class="col-lg-5">
+  <div class="card mb-3"><div class="card-header">Amounts</div><table class="table table-sm mb-0">
+    <% [['Lorry hire', l.hire_amount], ['Loading/unloading', l.loading_charges], ['Other charges', l.other_charges], ['Detention', l.detention], ['Less: deductions', -l.deductions], ['Less: TDS ' + l.tds_rate + '%', -l.tds_amount]].forEach(([a, b]) => { %><tr><td><%= a %></td><td class="num"><%= h.money(b) %></td></tr><% }) %>
+    <tr class="fw-bold"><td>Net payable</td><td class="num"><%= h.money(l.net_payable) %></td></tr>
+    <tr><td>Advance agreed / paid</td><td class="num"><%= h.money(l.advance_amount) %> / <%= h.money(l.advance_paid) %></td></tr>
+    <tr><td>Balance paid</td><td class="num"><%= h.money(l.balance_paid) %></td></tr>
+    <tr class="fw-bold text-danger"><td>Outstanding</td><td class="num"><%= h.money(l.cancelled ? 0 : l.outstanding) %></td></tr></table></div>
+  <% if (can('lhc_adjust') && !l.cancelled && l.balance_paid === 0) { %>
+  <div class="card"><div class="card-header">Adjust before balance payment</div><div class="card-body">
+    <form method="post" action="/lhc/<%= l.id %>/adjust" class="row g-2"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="col-4"><label class="form-label">Detention</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="detention" value="<%= l.detention %>"></div>
+      <div class="col-4"><label class="form-label">Other</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="other_charges" value="<%= l.other_charges %>"></div>
+      <div class="col-4"><label class="form-label">Deductions</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="deductions" value="<%= l.deductions %>"></div>
+      <% if (splitBalance) { %><div class="col-12"><label class="form-label">Balance Payable At allocations (must total ₹<%= h.money(l.net_payable - l.advance_amount) %>)</label>
+        <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Branch</th><th class="num">Amount ₹</th></tr></thead><tbody>
+          <% l.balanceAllocations.forEach(allocation => { %><tr><td><select class="form-select form-select-sm" name="balance_branch_id"><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= b.id === allocation.branch_id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></td>
+            <td><input class="form-control form-control-sm" type="number" min="0" step="0.01" name="balance_branch_amount" value="<%= allocation.amount %>"></td></tr><% }) %>
+          <tr><td><select class="form-select form-select-sm" name="balance_branch_id"><option value="">No additional branch</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>"><%= b.name %></option><% }) %></select></td>
+            <td><input class="form-control form-control-sm" type="number" min="0" step="0.01" name="balance_branch_amount" value=""></td></tr>
+        </tbody></table></div>
+      </div><% } %>
+      <div class="col-12"><button class="btn btn-sm btn-outline-primary">Update</button></div></form></div></div>
+  <% } %>
+</div></div>
+<% if (l.cc) { %><div class="card mt-3" style="max-width:900px"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-diagram-3-fill"></i> Cost centre</span><span class="small"><a href="/costcentre/lhc?status=all&month=<%= l.lhc_date.slice(0, 7) %>">Map many challans</a> · <a href="<%= l.cc.link %>"><%= l.cc.a ? 'change' : 'set' %></a></span></div><div class="card-body small">
+<% if (l.cc.a) { %>Mapped for <b><%= l.cc.a.month %></b>: <%= l.cc.a.lines.map(x => (x.centre_name || l.cc.a.centre_name) + (x.name ? ' / ' + x.name : '') + ' ' + Number(x.pct).toFixed(2) + '%').join('; ') %>
+<% } else if (l.cc.sug.lines.length) { %>Not mapped. From its <%= l.cc.sug.dockets %> dockets: <%= l.cc.sug.lines.map(x => l.cc.names.get(x.cost_centre_id) + ' ' + x.pct.toFixed(2) + '%').join('; ') %> — map it from <a href="/costcentre/lhc?status=all&month=<%= l.lhc_date.slice(0, 7) %>">Lorry hire → cost centres</a>.
+<% } else { %><span class="text-muted">Not mapped. <%= l.cc.sug.reason %>.</span><% } %></div></div><% } %>
+<%- include('../partials/footer') %>

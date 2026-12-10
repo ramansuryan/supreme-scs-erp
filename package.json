@@ -1,0 +1,35 @@
+{
+  "name": "supreme-scs-erp",
+  "version": "1.0.0",
+  "description": "Logistics ERP for SUPREME SCS PVT LTD",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed:demo": "node src/seed.js --demo",
+    "test": "node test/smoke.js",
+    "backup": "node scripts/backup.js"
+  },
+  "dependencies": {
+    "archiver": "^5.3.2",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "better-sqlite3-session-store": "^0.1.0",
+    "bootstrap": "^5.3.3",
+    "bootstrap-icons": "^1.11.3",
+    "ejs": "^7.0.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true
+  }
+}

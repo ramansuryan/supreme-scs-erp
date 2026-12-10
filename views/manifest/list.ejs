@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+<% if (incoming) { %>
+  <div class="page-head"><h1><%= title %></h1></div>
+  <p class="text-muted small">Vehicles despatched to <b><%= workingBranch.name %></b> that have not been received yet.</p>
+  <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Manifest</th><th>Date</th><th>From → To</th><th>Vehicle</th><th>Driver</th><th class="num">GRs</th><th class="num">Pkgs</th><th class="num">Wt (kg)</th><th>LHC</th><th>Status</th><th></th></tr></thead>
+    <tbody><% rows.forEach(m => { %><tr>
+      <td><a href="/manifest/<%= m.id %>"><%= m.manifest_no %></a></td><td><%= h.fmtDate(m.manifest_date) %></td><td><%= m.from_code %> → <%= m.to_code %></td>
+      <td><%= m.vehicle_no || '' %></td><td><%= m.driver_name || '' %></td><td class="num"><%= m.gr_count %></td><td class="num"><%= m.pkgs %></td><td class="num"><%= m.weight %></td>
+      <td><%- m.lhc_id ? `<a href="/lhc/${m.lhc_id}">View</a>` : '—' %></td><td><%- include('../partials/status', { s: m.status }) %></td>
+      <td><a class="btn btn-sm btn-success" href="/manifest/<%= m.id %>/arrive">Receive</a></td>
+    </tr><% }) %><% if (!rows.length) { %><tr><td colspan="11" class="text-center text-muted py-4">No incoming vehicles.</td></tr><% } %></tbody>
+  </table></div></div>
+<% } else { %>
+<%
+  const query = `status=${encodeURIComponent(cancelled ? 'CANCELLED' : (status || ''))}&from=${encodeURIComponent(from || '')}&to=${encodeURIComponent(to || '')}&vendor=${encodeURIComponent(vendor || '')}&branch=${encodeURIComponent(branch || '')}&q=${encodeURIComponent(q || '')}`;
+  const tab = cancelled ? 'cancelled' : 'search';
+%>
+<div class="legacy-module-screen">
+  <div class="legacy-module-titlebar"><strong>MANIFEST</strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-module-tabs">
+    <a href="/manifest" class="<%= tab === 'search' ? 'active' : '' %>">Search</a>
+    <% if (can('ops')) { %><a href="/manifest/new">Entry</a><% } %>
+    <a href="/manifest?status=CANCELLED" class="<%= tab === 'cancelled' ? 'active' : '' %>">Cancel</a>
+  </div>
+  <div class="legacy-module-content">
+    <form class="legacy-manifest-filter" method="get" action="/manifest">
+      <% if (cancelled) { %><input type="hidden" name="status" value="CANCELLED"><% } %>
+      <label>Branch
+        <% if (branchList.length) { %>
+          <select name="branch"><option value="">ALL</option><% branchList.forEach(b => { %><option value="<%= b.id %>" <%= branch == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+        <% } else { %><input value="<%= workingBranch.name %>" readonly><% } %>
+      </label>
+      <label>Vendor
+        <select name="vendor"><option value="">All vendors</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= vendor == v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select>
+      </label>
+      <label>Period <input type="date" name="from" value="<%= from %>"></label>
+      <label>To <input type="date" name="to" value="<%= to %>"></label>
+      <label>Manifest # / Vehicle <input name="q" value="<%= q %>" placeholder="Search..."></label>
+      <button class="legacy-blue-button" type="submit">SHOW MANIFEST</button>
+    </form>
+    <div class="legacy-table-toolbar">
+      <a class="legacy-blue-button" href="/manifest/export?<%= query %>">Export to Excel</a>
+      <label>Search <input type="search" data-legacy-search placeholder="search..."></label>
+    </div>
+    <div class="legacy-table-scroll" data-legacy-register>
+      <table class="legacy-data-table">
+        <thead><tr>
+          <th>Action</th><th>S#</th><th>Manifest#</th><th>Date</th><th>Type</th><th>From Station</th><th>To Station</th>
+          <th>Division Name</th><th>Arrival At</th><th>Vehicle #</th><th>Vendor</th><th>Driver</th><th>No Of GR</th>
+          <th>Dispatched Pckgs</th><th>Dispatched Wt</th><th>LHC</th>
+        </tr></thead>
+        <tbody>
+        <% rows.forEach((m, i) => { %>
+          <% let meta = {}; try { meta = JSON.parse(m.metadata_json || '{}'); } catch (e) { meta = {}; } %>
+          <tr data-legacy-row>
+            <td><a href="/manifest/<%= m.id %>">View</a>
+              <% if (!cancelled && can('manifest_cancel') && m.status === 'DISPATCHED' && !m.lhc_id) { %>
+                <form method="post" action="/manifest/<%= m.id %>/cancel" data-confirm="Cancel this manifest and return its GRs to stock?">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="legacy-table-action" type="submit">Cancel</button>
+                </form>
+              <% } %>
+            </td>
+            <td><%= i + 1 %></td><td><a href="/manifest/<%= m.id %>"><%= m.manifest_no %></a></td>
+            <td><%= h.fmtDate(m.manifest_date) %> <%= meta.manifest_time || '' %></td><td><%= meta.manifest_type || meta.vehicle_type || m.vehicle_ownership || '' %></td>
+            <td><%= m.from_name %></td><td><%= m.to_name %></td><td><%= m.from_code %> → <%= m.to_code %></td>
+            <td><%= meta.estimated_arrival_date ? `${h.fmtDate(meta.estimated_arrival_date)} ${meta.estimated_arrival_time || ''}` : h.fmtDate(m.arrived_at) %></td>
+            <td><%= m.vehicle_no || '' %></td><td><%= m.vendor_name || '' %></td><td><%= m.driver_name || '' %></td>
+            <td><%= m.gr_count %></td><td><%= m.pkgs %></td><td><%= m.weight %></td>
+            <td><%- m.lhc_id ? `<a href="/lhc/${m.lhc_id}">View</a>` : '—' %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+      <div class="legacy-register-empty" data-legacy-empty <%= rows.length ? 'hidden' : '' %>><%= cancelled ? 'No cancelled manifests.' : 'No manifests found.' %></div>
+    </div>
+    <div class="legacy-module-pager"><button type="button" data-legacy-prev>◀</button><span data-legacy-page>1</span><button type="button" data-legacy-next>▶</button>
+      <label><select data-legacy-page-size><option>10</option><option>25</option><option>50</option></select> items per page</label>
+      <span data-legacy-count><%= rows.length %> items</span>
+    </div>
+  </div>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

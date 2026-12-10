@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>GST state-wise <span class="text-muted fs-6"><%= h.fmtDate(from) %> to <%= h.fmtDate(to) %></span></h1>
+<form class="d-flex gap-1 no-print"><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"><button class="btn btn-sm btn-outline-secondary">Show</button><a class="btn btn-sm btn-outline-success" href="?from=<%= from %>&to=<%= to %>&format=csv">CSV</a><button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button></form></div>
+<%- include('_nav') %>
+<div class="card mb-3"><div class="card-header">By our registration (GSTIN)</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>GSTIN</th><th>State</th><th class="num">Documents</th><th class="num">Taxable value</th><th class="num">Of which RCM</th><th class="num">Output tax</th><th class="num">RCM payable (inward)</th><th class="num">Input credit</th><th class="num">Net (before set-off)</th></tr></thead><tbody>
+<% s.byReg.forEach(r => { %><tr><td><%= r.gstin %></td><td><%= r.state %></td><td class="num"><%= r.docs %></td><td class="num"><%= h.money(r.taxable) %></td><td class="num"><%= h.money(r.rcmTaxable) %></td><td class="num"><%= h.money(r.out) %></td><td class="num"><%= h.money(r.rcmPay) %></td><td class="num"><%= h.money(r.itc) %></td><td class="num fw-bold"><%= h.money(r.net) %></td></tr><% }) %>
+</tbody></table></div></div>
+<div class="card"><div class="card-header">By place of supply (state)</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>State</th><th class="num">Documents</th><th class="num">To registered (B2B)</th><th class="num">To unregistered (B2C)</th><th class="num">Of which RCM</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<% s.byPos.forEach(r => { %><tr><td><%= r.pos %></td><td class="num"><%= r.n %></td><td class="num"><%= h.money(r.b2b) %></td><td class="num"><%= h.money(r.b2c) %></td><td class="num"><%= h.money(r.rcm) %></td><td class="num fw-semibold"><%= h.money(r.taxable) %></td><td class="num"><%= h.money(r.igst) %></td><td class="num"><%= h.money(r.cgst) %></td><td class="num"><%= h.money(r.sgst) %></td></tr><% }) %>
+<% if (!s.byPos.length) { %><tr><td colspan="9" class="text-muted text-center py-3">No supplies in this period.</td></tr><% } else { const T = (k) => s.byPos.reduce((a, r) => a + r[k], 0); %>
+<tr class="fw-bold"><td>Total</td><td class="num"><%= T('n') %></td><td class="num"><%= h.money(T('b2b')) %></td><td class="num"><%= h.money(T('b2c')) %></td><td class="num"><%= h.money(T('rcm')) %></td><td class="num"><%= h.money(T('taxable')) %></td><td class="num"><%= h.money(T('igst')) %></td><td class="num"><%= h.money(T('cgst')) %></td><td class="num"><%= h.money(T('sgst')) %></td></tr><% } %>
+</tbody></table></div></div>
+<p class="small text-muted mt-2">Tax shown for reverse-charge supplies is payable by the recipient. Place of supply for GTA services: the recipient's state when registered; otherwise the state where the goods were handed over.</p>
+<%- include('../partials/footer') %>

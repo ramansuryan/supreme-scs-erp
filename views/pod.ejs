@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>POD Entry</h1>
+<form class="d-flex gap-1" method="get"><input class="form-control form-control-sm" name="q" value="<%= q %>" placeholder="GR / consignee">
+<select class="form-select form-select-sm" name="show"><option value="pending">Pending POD</option><option value="all" <%= show === 'all' ? 'selected' : '' %>>All delivered</option></select>
+<button class="btn btn-sm btn-outline-secondary">Search</button></form></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>GR no.</th><th>Route</th><th>Billing party</th><th>Consignee</th><th>Delivered</th><th>POD</th><% if (can('ops')) { %><th style="min-width:520px">Record POD</th><% } %></tr></thead>
+<tbody><% rows.forEach(g => { %><tr>
+  <td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= g.origin_code %> → <%= g.dest_code %></td><td><%= g.customer_name || '' %></td><td><%= g.consignee_name %></td>
+  <td class="small"><%= g.delivered_at %><br><%= g.delivered_to || '' %></td>
+  <td><%- include('partials/status', { s: g.pod_status }) %> <% if (g.pod_file) { %><a href="/pod/<%= g.id %>/file" target="_blank" class="small">file</a><% } %></td>
+  <% if (can('ops')) { %><td><form method="post" action="/pod/<%= g.id %>?_csrf=<%= csrf %>" enctype="multipart/form-data" class="d-flex flex-wrap gap-1">
+    <input type="date" class="form-control form-control-sm" style="width:140px" name="pod_date" value="<%= g.pod_date || today %>">
+    <input type="number" min="0" max="<%= g.packages %>" class="form-control form-control-sm" style="width:115px" name="pod_received_packages" value="<%= g.pod_received_packages ?? g.packages %>" title="Received packages" placeholder="Received">
+    <input type="number" min="0" max="<%= g.packages %>" class="form-control form-control-sm" style="width:100px" name="pod_lost_packages" value="<%= g.pod_lost_packages || 0 %>" title="Lost packages" placeholder="Lost">
+    <input type="number" min="0" max="<%= g.packages %>" class="form-control form-control-sm" style="width:115px" name="pod_damaged_packages" value="<%= g.pod_damaged_packages || 0 %>" title="Damaged packages" placeholder="Damaged">
+    <input class="form-control form-control-sm" name="pod_remarks" placeholder="Remarks" value="<%= g.pod_remarks || '' %>">
+    <input type="file" class="form-control form-control-sm" name="pod_file" accept=".jpg,.jpeg,.png,.pdf">
+    <button class="btn btn-sm btn-success">Save</button></form></td><% } %>
+</tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="7" class="text-center text-muted py-4">Nothing pending.</td></tr><% } %></tbody></table></div></div>
+<%- include('partials/footer') %>

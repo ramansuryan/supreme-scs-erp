@@ -1,0 +1,38 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Dashboard</h1><span class="text-muted small"><%= workingBranch.name %> · <%= h.fmtDate(h.today()) %></span></div>
+<div class="row g-3 mb-3">
+  <% const tiles = [
+    ['Bookings today', s.todayGR.n, '₹ ' + h.money(s.todayGR.amt), '/gr?from=' + h.today()],
+    ['Bookings this month', s.monthGR.n, '₹ ' + h.money(s.monthGR.amt) + ' · ' + Math.round(s.monthGR.wt).toLocaleString('en-IN') + ' kg', '/reports/gr-register'],
+    ['Awaiting despatch', s.stock.n, 'GRs in stock at this branch', '/manifest/new'],
+    ['Incoming vehicles', s.incoming.n, 'to receive at this branch', '/arrival/vehicle-arrival?tab=pending'],
+    ['Awaiting delivery', s.godown.n, 'GRs in godown', '/drs'],
+    ['Pending POD', s.pendingPod.n, 'delivered, POD not received', '/pod'],
+    ['Unbilled TBB GRs', s.unbilled.n, '₹ ' + h.money(s.unbilled.amt), '/billing/new'],
+    ['Customer outstanding', '₹ ' + h.money(s.outstanding.amt), 'Overdue ₹ ' + h.money(s.outstanding.overdue), '/reports/outstanding'],
+    ['Lorry hire payable', '₹ ' + h.money(s.lhcDue.amt), s.lhcDue.n + ' challans', '/lhc/payments'],
+  ]; %>
+  <% tiles.forEach(([l, v, sub, href]) => { %>
+  <div class="col-6 col-md-4 col-xl"><a class="text-decoration-none text-reset" href="<%= href %>"><div class="card stat h-100"><div class="l"><%= l %></div><div class="v"><%= v %></div><div class="small text-muted"><%= sub %></div></div></a></div>
+  <% }) %>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Freight booked — last 14 days</div><div class="card-body">
+    <% days.forEach(d => { %><div class="d-flex align-items-center gap-2 mb-1 small">
+      <span style="width:52px" class="text-muted"><%= h.fmtDate(d.d).slice(0, 5) %></span>
+      <div class="flex-grow-1 bg-light rounded" style="height:16px"><div class="rounded" style="height:16px;background:#e63946;width:<%= (d.amt / maxDay * 100).toFixed(1) %>%"></div></div>
+      <span style="width:120px" class="text-end">₹ <%= h.money(d.amt) %></span><span style="width:40px" class="text-end text-muted"><%= d.n %></span>
+    </div><% }) %>
+  </div></div></div>
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-header">Top customers this month</div><table class="table table-sm mb-0">
+      <% topCustomers.forEach(c => { %><tr><td><%= c.name %></td><td class="num"><%= c.n %> GRs</td><td class="num">₹ <%= h.money(c.amt) %></td></tr><% }) %>
+      <% if (!topCustomers.length) { %><tr><td class="text-muted">No bookings this month yet.</td></tr><% } %></table></div>
+    <div class="card"><div class="card-header">Alerts</div><ul class="list-group list-group-flush small">
+      <% ewb.forEach(e => { %><li class="list-group-item text-danger">E-way bill <%= e.ewaybill_no %> for <a href="/gr/<%= e.id %>"><%= e.gr_no %></a> expires <%= h.fmtDate(e.ewaybill_expiry) %></li><% }) %>
+      <% alerts.forEach(a => { %><li class="list-group-item <%= a.exp < h.today() ? 'text-danger' : 'text-warning-emphasis' %>"><%= a.doc %> of <% if (a.link) { %><a href="<%= a.link %>"><%= a.what %></a><% } else { %><%= a.what %><% } %> <%= a.exp < h.today() ? 'expired' : 'expires' %> <%= h.fmtDate(a.exp) %></li><% }) %>
+      <% if (!ewb.length && !alerts.length) { %><li class="list-group-item text-muted">Nothing needs attention.</li><% } %>
+    </ul></div>
+  </div>
+</div>
+<%- include('partials/footer') %>

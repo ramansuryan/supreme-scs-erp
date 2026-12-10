@@ -1,0 +1,7 @@
+<% if (typeof user !== 'undefined' && user && typeof branches !== 'undefined') { %><%- include('partials/header') %><% } else { %>
+<!DOCTYPE html><html><head><meta charset="utf-8"><title><%= title %></title><link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css"></head><body class="p-4"><% } %>
+<div class="card" style="max-width:560px"><div class="card-body">
+  <h1 class="h5"><%= title %></h1><p class="mb-3"><%= message %></p>
+  <button type="button" class="btn btn-sm btn-secondary" data-back>Go back</button> <a class="btn btn-sm btn-outline-secondary" href="/">Home</a>
+</div></div>
+<% if (typeof user !== 'undefined' && user && typeof branches !== 'undefined') { %><%- include('partials/footer') %><% } else { %></body></html><% } %>

@@ -1,0 +1,19 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= v.vtype %> voucher <%= v.voucher_no %> <%- v.cancelled ? '<span class="badge text-bg-dark">Cancelled</span>' : '' %><%- include('../partials/history', { ref: v.voucher_no }) %></h1>
+<div class="d-flex gap-2 no-print"><button class="btn btn-sm btn-outline-secondary" data-print>Print</button>
+<% if (v.source === 'MANUAL' && !v.cancelled && can('voucher_cancel')) { %><form method="post" action="/accounts/vouchers/<%= v.id %>/cancel" data-confirm="Cancel this voucher?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel voucher</button></form><% } %>
+<% if (v.source !== 'MANUAL' && SOURCE_LINK[v.source]) { %><a class="btn btn-sm btn-outline-primary" href="<%= SOURCE_LINK[v.source](v.source_id) %>">Open source document</a><% } %></div></div>
+<div class="card mb-3"><div class="card-body row g-3 small">
+<div class="col-md-3"><div class="text-muted">Date</div><b><%= h.fmtDate(v.vdate) %></b></div><div class="col-md-3"><div class="text-muted">Branch</div><%= v.branch_name || '' %></div>
+<div class="col-md-3"><div class="text-muted">Reference</div><%= v.ref_no || '—' %></div><div class="col-md-3"><div class="text-muted">Entered by</div><%= v.user_name || 'Automatic posting' %> · <%= v.created_at %></div>
+<div class="col-12"><div class="text-muted">Narration</div><%= v.narration || '' %></div></div></div>
+<div class="card"><table class="table table-sm mb-0"><thead><tr><th>Ledger</th><th>Note</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>
+<% v.lines.forEach(l => { %><tr><td><a href="/accounts/ledger/<%= l.account_id %>"><%= l.account_name %></a></td><td class="small"><%= l.narration || '' %></td><td class="num"><%= l.dr ? h.money(l.dr) : '' %></td><td class="num"><%= l.cr ? h.money(l.cr) : '' %></td></tr><% }) %>
+<tr class="fw-bold"><td colspan="2"><%= h.amountInWords(v.amount) %></td><td class="num"><%= h.money(v.lines.reduce((s,l)=>s+l.dr,0)) %></td><td class="num"><%= h.money(v.lines.reduce((s,l)=>s+l.cr,0)) %></td></tr></tbody></table></div>
+<% if (v.cc) { %><div class="card mt-3"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-diagram-3-fill"></i> Cost centre</span><a class="small" href="<%= v.cc.link %>?back=/accounts/vouchers/<%= v.id %>"><%= v.cc.a ? 'Change' : 'Put in a cost centre' %></a></div>
+<div class="card-body small"><% if (v.cc.a) { %><b><%= v.cc.a.basis === 'DOCKETS' || v.cc.a.basis === 'MULTI' ? [...new Set(v.cc.a.lines.map(l => l.centre_name))].join(', ') : v.cc.a.centre_name %></b> <span class="text-muted">· <%= v.cc.a.month || '' %></span><%= v.cc.a.basis !== 'NONE' ? ' — divided among clients ' + (v.cc.a.basis === 'SPACE' ? 'by space' : 'by %') + ': ' + v.cc.a.lines.map(l => (l.name || 'Company') + ' ' + Number(l.pct).toFixed(2) + '%').join(', ') : (v.cc.a.lines[0] && v.cc.a.lines[0].name ? ' — client ' + v.cc.a.lines[0].name : '') %><% } else { %><span class="text-muted">Not in any cost centre.</span><% } %></div></div><% } %>
+<div class="card mt-3"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-paperclip"></i> Documents</span><a class="small" href="/docs/voucher/<%= v.id %>?list=1">Attach / manage</a></div><ul class="list-group list-group-flush">
+<% v.docs.forEach(f => { %><li class="list-group-item"><a href="/docs/file/<%= f.id %>" target="_blank"><%= f.original_name %></a> <span class="small text-muted">· <%= f.user_name || '' %> · <%= f.uploaded_at %></span></li><% }) %>
+<% v.srcDocs.forEach(f => { %><li class="list-group-item"><a href="/docs/file/<%= f.id %>" target="_blank"><%= f.original_name %></a> <span class="small text-muted">· attached to the expense</span></li><% }) %>
+<% if (!v.docs.length && !v.srcDocs.length) { %><li class="list-group-item text-muted small">None attached.</li><% } %></ul></div>
+<%- include('../partials/footer') %>

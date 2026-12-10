@@ -1,0 +1,7 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3">
+<table class="noborder"><tr><td><h2><%= company.name %></h2><%= d.branch_name %></td><td class="text-end"><b>DELIVERY RUN SHEET</b><br>No: <b><%= d.drs_no %></b><br>Date: <%= h.fmtDate(d.drs_date) %><br>Vehicle: <%= d.vehicle_no || '' %> · <%= d.delivery_person || '' %></td></tr></table>
+<table class="mt-2"><tr><th>#</th><th>GR no.</th><th>Consignee & address</th><th>Phone</th><th>Pkgs</th><th>To-pay ₹</th><th style="width:22%">Receiver name, sign & stamp</th></tr>
+<% d.items.forEach((g, i) => { %><tr style="height:48px"><td><%= i + 1 %></td><td><%= g.gr_no %></td><td><%= g.consignee_name %><br><small><%= g.consignee_address || '' %></small></td><td><%= g.consignee_phone || '' %></td><td><%= g.packages %></td><td><%= g.payment_type === 'TOPAY' ? h.money(g.total) : '' %></td><td></td></tr><% }) %>
+</table></div>
+<%- include('../partials/print-foot') %>

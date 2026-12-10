@@ -1,0 +1,22 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Bank reconciliation statement</h1><div class="d-flex gap-1 no-print">
+<a class="btn btn-sm btn-success" href="?<%= new URLSearchParams({ ...q, as_on: asOn, format: 'xlsx' }).toString() %>"><i class="bi bi-file-earmark-excel"></i> Excel</a><button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button><a class="btn btn-sm btn-outline-secondary" href="/brs/<%= a.id %><%= f.qs ? '?' + f.qs : '' %>">Reconcile</a></div></div>
+<%- include('_filters', { page: 'report' }) %>
+<div class="card"><div class="card-body">
+<h5 class="mb-0"><%= company.name %></h5><div><b><%= a.name %></b><%= a.bank_ac_no ? ' · A/c ' + a.bank_ac_no : '' %><%= a.bank_ifsc ? ' · IFSC ' + a.bank_ifsc : '' %> — as on <%= h.fmtDate(asOn) %></div>
+<% if (r.filtered) { %><div class="alert alert-info small mt-2">Item lists filtered: <b><%= fdesc %></b>. The section totals and balances below are for the whole account, so the statement still agrees; the filtered amount of each section is shown beside it.</div><% } %>
+<% if (r.stmtTo && r.stmtTo < asOn) { %><div class="alert alert-warning small mt-2 no-print">The bank statement is uploaded only up to <%= h.fmtDate(r.stmtTo) %>. Entries after that will show as not cleared until the next statement is uploaded.</div><% } %>
+<table class="table table-sm mt-3"><tbody>
+<tr class="fw-bold"><td colspan="4">Balance as per books</td><td class="num"><%= acc_drcr ? acc_drcr(r.book) : h.money(r.book) %></td></tr>
+<% const sec = (title, list, total, sign, isBank, ftotal) => { %><tr class="table-light fw-semibold"><td colspan="4"><%= title %> (<%= list.length %><%= r.filtered ? ' shown' : '' %>)<% if (r.filtered) { %> <span class="fw-normal text-primary">— filtered ₹<%= h.money(ftotal) %></span><% } %></td><td class="num"><%= sign %> <%= h.money(total) %></td></tr>
+<% list.forEach(e => { %><tr class="small"><td class="ps-4 text-nowrap"><%= h.fmtDate(isBank ? e.txn_date : e.vdate) %></td><td><%= isBank ? '' : e.voucher_no %></td><td><%= isBank ? (e.ref || '') : (e.utr || '') %></td><td><%= isBank ? e.description : (e.narration || '') %></td><td class="num text-muted"><%= h.money(isBank ? (e.deposit || e.withdrawal) : Math.abs(e.amount)) %></td></tr><% }) } %>
+<% sec('Add: payments entered in books, not yet debited by the bank (cheques not presented)', r.notPresented, r.t.notPresented, '+', false, r.ft && r.ft.notPresented) %>
+<% sec('Less: receipts entered in books, not yet credited by the bank', r.notCredited, r.t.notCredited, '−', false, r.ft && r.ft.notCredited) %>
+<% sec('Add: credits in the bank not in books (interest, direct receipts)', r.bankCr, r.t.bankCr, '+', true, r.ft && r.ft.bankCr) %>
+<% sec('Less: debits in the bank not in books (charges, direct debits)', r.bankDr, r.t.bankDr, '−', true, r.ft && r.ft.bankDr) %>
+<tr class="fw-bold border-top"><td colspan="4">Balance as per bank (worked out)</td><td class="num"><%= h.money(r.computed) %></td></tr>
+<tr><td colspan="4">Balance as per bank statement<%= r.statementDate ? ' (last line on ' + h.fmtDate(r.statementDate) + ')' : '' %></td><td class="num"><%= r.statement == null ? 'no statement uploaded' : h.money(r.statement) %></td></tr>
+<% if (r.difference != null) { %><tr class="fw-bold <%= Math.abs(r.difference) > 0.005 ? 'text-danger' : 'text-success' %>"><td colspan="4"><%= Math.abs(r.difference) > 0.005 ? 'Difference — find it before closing the month' : 'Reconciled — no difference' %></td><td class="num"><%= h.money(r.difference) %></td></tr><% } %>
+</tbody></table>
+<div class="row mt-5 small"><div class="col">Prepared by</div><div class="col text-end">Checked by</div></div></div></div>
+<%- include('../partials/footer') %>

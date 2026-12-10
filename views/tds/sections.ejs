@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS heads, rates & thresholds</h1></div>
+<%- include('_nav') %>
+<p class="small text-muted">These are the rates under section 393 of the Income-tax Act 2025 (from 1 April 2026), with the old 1961-Act section for reference. If the law changes, an administrator can edit the rates here. Without PAN, <%= noPan %>% applies. Transporters who own up to 10 goods carriages and give a declaration with PAN get no TDS on lorry hire. Mark them in the vendor master.</p>
+<form method="post" action="/tds/sections"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle"><thead><tr><th>Head</th><th>Old section</th><th>Section (2025 Act)</th><th>Pay code</th><th style="width:100px">Rate %</th><th style="width:140px">Single payment above ₹</th><th style="width:140px">Yearly total above ₹</th><th>Active</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td><%= r.name %></td><td><%= r.old_section %></td><td><%= r.new_section %></td><td><%= r.pay_code %></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm" name="rate_<%= r.code %>" value="<%= r.rate %>" <%= can('users') ? '' : 'disabled' %>></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm" name="ts_<%= r.code %>" value="<%= r.threshold_single ?? '' %>" <%= can('users') ? '' : 'disabled' %>></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm" name="ta_<%= r.code %>" value="<%= r.threshold_annual ?? '' %>" <%= can('users') ? '' : 'disabled' %>></td>
+<td><input type="checkbox" class="form-check-input" name="act_<%= r.code %>" value="1" <%= r.active ? 'checked' : '' %> <%= can('users') ? '' : 'disabled' %>></td></tr><% }) %></tbody></table></div></div>
+<% if (can('users')) { %><button class="btn btn-primary mt-3">Save rates</button><% } %></form>
+<p class="small text-muted mt-2">Rent thresholds are per month. Contractors: TDS applies when a single payment is above ₹30,000 or the year's total is above ₹1,00,000. Salary TDS (section 392) is not in this ERP because payroll is not included.</p>
+<%- include('../partials/footer') %>

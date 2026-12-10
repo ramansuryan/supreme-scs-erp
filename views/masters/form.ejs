@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1><a class="btn btn-sm btn-outline-secondary" href="/masters/<%= m.key %>">Back to list</a></div>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<div class="card"><div class="card-body">
+<form method="post" action="/masters/<%= m.key %>/<%= row.id || 'new' %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <fieldset <%= m.canEdit ? '' : 'disabled' %>>
+  <div class="row g-3">
+  <% m.fields.forEach(f => { const v = row[f.name] ?? ''; %>
+    <div class="<%= f.wide ? 'col-12' : 'col-md-4' %>">
+      <label class="form-label <%= f.required ? 'req' : '' %>"><%= f.label %></label>
+      <% if (f.type === 'select') { %>
+        <select class="form-select form-select-sm" name="<%= f.name %>"><option value="">—</option>
+          <% f.options().forEach(o => { %><option value="<%= o.value %>" <%= String(o.value) === String(v) ? 'selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      <% } else if (f.type === 'textarea') { %>
+        <textarea class="form-control form-control-sm" name="<%= f.name %>" rows="2"><%= v %></textarea>
+      <% } else { %>
+        <input class="form-control form-control-sm" name="<%= f.name %>" type="<%= f.type || 'text' %>" <%= f.type === 'number' ? 'step=any' : '' %> value="<%= v %>" <%= f.required ? 'required' : '' %>>
+      <% } %>
+    </div>
+  <% }) %>
+  </div>
+  <% if (m.canEdit) { %><div class="mt-4"><button class="btn btn-primary">Save</button></div><% } %>
+  </fieldset>
+</form>
+</div></div>
+<%- include('../partials/footer') %>

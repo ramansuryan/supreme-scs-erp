@@ -1,0 +1,17 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Day book</h1><div class="d-flex gap-2 flex-wrap no-print"><% [['PAYMENT','Payment'],['RECEIPT','Receipt'],['JOURNAL','Journal'],['CONTRA','Contra']].forEach(([k,l]) => { %><a class="btn btn-sm btn-outline-primary" href="/accounts/vouchers/new?type=<%= k %>">+ <%= l %></a><% }) %></div></div>
+<form class="card card-body mb-3 py-2 no-print" method="get"><div class="row g-2 align-items-end">
+<div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"></div>
+<div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"></div>
+<div class="col-md-2"><label class="form-label">Type</label><select class="form-select form-select-sm" name="vtype"><option value="">All</option><% ['SALES','RECEIPT','PURCHASE','PAYMENT','JOURNAL','CONTRA'].forEach(t => { %><option <%= q.vtype === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">Branch</label><select class="form-select form-select-sm" name="branch"><option value="">All</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= q.branch == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+<div class="col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="manual" value="1" id="mn" <%= q.manual === '1' ? 'checked' : '' %>><label class="form-check-label small" for="mn">Manual vouchers only</label></div></div>
+<div class="col-md-2 d-flex gap-1"><button class="btn btn-sm btn-secondary w-100">Show</button><a class="btn btn-sm btn-success" href="?<%= new URLSearchParams({ ...q, from, to, format: 'xlsx' }).toString() %>">Excel</a><a class="btn btn-sm btn-outline-success" href="?<%= new URLSearchParams({ ...q, from, to, format: 'zip' }).toString() %>" title="Excel with the documents">ZIP</a><a class="btn btn-sm btn-outline-secondary" href="?<%= new URLSearchParams({ ...q, format: 'csv' }).toString() %>">CSV</a></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Date</th><th>Voucher</th><th>Type</th><th>Br</th><th>Particulars</th><th>Narration</th><th>Source</th><th class="num">Amount</th></tr></thead><tbody>
+<% rows.forEach(v => { %><tr class="<%= v.cancelled ? 'text-decoration-line-through text-muted' : '' %>"><td class="text-nowrap"><%= h.fmtDate(v.vdate) %></td><td class="text-nowrap"><a href="/accounts/vouchers/<%= v.id %>"><%= v.voucher_no %></a></td><td><%= v.vtype %></td><td><%= v.branch_code || '' %></td><td class="small"><%= v.particulars %></td><td class="small"><%= v.narration || '' %></td>
+<td class="small"><%- v.source === 'MANUAL' ? 'Manual' : (SOURCE_LINK[v.source] ? `<a href="${SOURCE_LINK[v.source](v.source_id)}">${v.ref_no || v.source}</a>` : v.source) %></td><td class="num"><%= h.money(v.amount) %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No vouchers in this period.</td></tr><% } %>
+<% if (rows.length) { %><tr class="fw-bold"><td colspan="7">Total (excluding cancelled)</td><td class="num"><%= h.money(rows.filter(v => !v.cancelled).reduce((s, v) => s + v.amount, 0)) %></td></tr><% } %>
+</tbody></table></div></div>
+<%- include('../partials/footer') %>

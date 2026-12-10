@@ -1,0 +1,13 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3">
+<table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %></td><td class="text-end"><b>FREIGHT PAYMENT ADVICE</b><br>No: <b><%= f.fpa_no %></b><br>Date: <%= h.fmtDate(f.fpa_date) %><br>Status: <%= f.status %></td></tr></table>
+<table class="mt-2"><tr><td><b>Pay to:</b> <%= f.vendor_name %><br>PAN: <%= f.pan || '' %> · Ph: <%= f.vendor_phone || '' %></td><td><b>Bank:</b> <%= f.bank_name || '' %><br>A/c: <%= f.bank_ac || '' %> · IFSC: <%= f.bank_ifsc || '' %></td></tr></table>
+<table class="mt-2"><tr><th>#</th><th>LHC</th><th>Date</th><th>Vehicle</th><th>Route</th><th>Hire + extras</th><th>Deductions</th><th>TDS</th><th>Net</th><th>Paid before</th><th>Now payable</th></tr>
+<% f.lines.forEach((x, i) => { %><tr><td><%= i + 1 %></td><td><%= x.lhc_no %></td><td><%= h.fmtDate(x.lhc_date) %></td><td><%= x.vehicle_no || '' %></td><td><%= x.from_code || '' %>-<%= x.to_code || '' %></td><td class="text-end"><%= h.money(x.hire_amount + x.loading_charges + x.other_charges + x.detention) %></td><td class="text-end"><%= h.money(x.deductions) %></td><td class="text-end"><%= h.money(x.tds_amount) %></td><td class="text-end"><%= h.money(x.net_payable) %></td><td class="text-end"><%= h.money(f.status === 'PAID' ? x.net_payable - x.amount : x.advance_paid + x.balance_paid) %></td><td class="text-end"><b><%= h.money(x.amount) %></b></td></tr><% }) %>
+<tr><th colspan="10" class="text-end">Total payable</th><th class="text-end">₹ <%= h.money(f.net_amount) %></th></tr></table>
+<p class="mt-2"><b><%= h.amountInWords(f.net_amount) %></b></p>
+<% if (f.lines.some(x => x.deduction)) { %><p class="small">Deductions in this advice: <%= f.lines.filter(x => x.deduction).map(x => x.lhc_no + ' ₹' + h.money(x.deduction) + ' (' + x.deduction_reason + ')').join('; ') %></p><% } %>
+<% if (f.status === 'PAID') { %><p>Paid on <%= h.fmtDate(f.paid_on) %> by <%= f.mode %> <%= f.utr || '' %>.</p><% } %>
+<table class="noborder mt-5"><tr><td>Prepared by: <%= f.prepared_name || '' %></td><td>Approved by: <%= f.approved_name || '' %></td><td class="text-end">Receiver's signature</td></tr></table>
+</div>
+<%- include('../partials/print-foot') %>

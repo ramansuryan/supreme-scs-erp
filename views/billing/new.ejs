@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Generate bill</h1></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="row g-2 align-items-end">
+  <div class="col-md-4"><label class="form-label req">Customer</label><select class="form-select form-select-sm" name="customer_id" required><option value="">—</option>
+    <% customers.forEach(c => { %><option value="<%= c.id %>" <%= customer_id == c.id ? 'selected' : '' %>><%= c.name %> (<%= c.unbilled %> unbilled)</option><% }) %></select></div>
+  <div class="col-md-2"><label class="form-label">GR date from</label><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"></div>
+  <div class="col-md-2"><label class="form-label">to</label><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"></div>
+  <div class="col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="pod_only" value="1" id="po" <%= podOnly ? 'checked' : '' %>><label class="form-check-label small" for="po">Only GRs with POD</label></div></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-secondary w-100">Show GRs</button></div></div></form>
+<% if (customer) { %>
+<form method="post" action="/billing/new"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="customer_id" value="<%= customer.id %>">
+<div class="card"><div class="card-header d-flex justify-content-between"><span>Unbilled TBB GRs of <%= customer.name %></span><span class="small">Selected <b data-count="b">0</b> · Total ₹ <b data-sum-of="b" data-key="total">0</b></span></div>
+<div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="b"></th><th>GR no.</th><th>Date</th><th>Route</th><th>Consignee</th><th>Invoice</th><th class="num">Wt</th><th class="num">Taxable</th><th class="num">GST</th><th class="num">Total</th><th>Status</th><th>POD</th></tr></thead>
+<tbody><% grs.forEach(g => { %><tr><td><input type="checkbox" class="form-check-input" name="gr_ids" value="<%= g.id %>" data-group="b" data-total="<%= g.total %>"></td>
+<td><a href="/gr/<%= g.id %>" target="_blank"><%= g.gr_no %></a></td><td><%= h.fmtDate(g.gr_date) %></td><td><%= g.origin_code %> → <%= g.dest_code %></td><td><%= g.consignee_name %></td><td><%= g.invoice_no || '' %></td>
+<td class="num"><%= g.charged_weight %></td><td class="num"><%= h.money(g.sub_total) %></td><td class="num"><%= h.money(g.gst_amount) %></td><td class="num"><%= h.money(g.total) %></td><td><%- include('../partials/status', { s: g.status }) %></td><td><%= g.pod_status %></td></tr><% }) %>
+<% if (!grs.length) { %><tr><td colspan="12" class="text-center text-muted py-4">No unbilled GRs for this customer.</td></tr><% } %></tbody></table></div></div>
+<div class="row g-2 mt-2 align-items-end"><div class="col-md-2"><label class="form-label">Bill date</label><input type="date" class="form-control form-control-sm" name="bill_date" value="<%= today %>"></div>
+<div class="col-md-6"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks"></div>
+<% if (centres.length) { %><div class="col-md-3"><label class="form-label">Cost centre</label><select class="form-select form-select-sm" name="cc_id"><option value="">— none —</option><% let lc; centres.forEach(c => { if (c.category !== lc) { if (lc) { %></optgroup><% } lc = c.category; %><optgroup label="<%= CATEGORY[c.category] %>"><% } %><option value="<%= c.id %>"><%= c.name %></option><% }) %></optgroup></select></div>
+<div class="col-md-2"><label class="form-label">For month</label><input type="month" class="form-control form-control-sm" name="cc_month" value="<%= today.slice(0, 7) %>"></div><% } %>
+<div class="col-md-4"><button class="btn btn-primary">Generate bill</button> <span class="small text-muted">Due date = bill date + <%= customer.credit_days %> credit days</span></div></div>
+</form>
+<% } %>
+<%- include('../partials/footer') %>

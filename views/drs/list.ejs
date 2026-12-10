@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Delivery</h1><% if (can('ops')) { %><a class="btn btn-sm btn-primary" href="/drs/new"><i class="bi bi-plus"></i> New delivery run sheet</a><% } %></div>
+<div class="row g-3">
+<div class="col-xl-7"><div class="card"><div class="card-header">Delivery run sheets</div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>DRS no.</th><th>Date</th><th>Branch</th><th>Vehicle</th><th>Delivery person</th><th class="num">GRs</th><th class="num">Delivered</th><th>Status</th></tr></thead>
+<tbody><% rows.forEach(d => { %><tr><td><a href="/drs/<%= d.id %>"><%= d.drs_no %></a></td><td><%= h.fmtDate(d.drs_date) %></td><td><%= d.branch_name %></td><td><%= d.vehicle_no || '' %></td><td><%= d.delivery_person || '' %></td><td class="num"><%= d.gr_count %></td><td class="num"><%= d.status === 'CLOSED' ? d.delivered_count : '' %></td><td><%- include('../partials/status', { s: d.status }) %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No DRS yet.</td></tr><% } %></tbody></table></div></div></div>
+<div class="col-xl-5"><div class="card"><div class="card-header">Godown stock awaiting delivery at <%= workingBranch.name %> (<%= stock.length %>)</div>
+<div class="table-responsive" style="max-height:600px"><table class="table table-sm mb-0 align-middle"><thead><tr><th>GR</th><th>Consignee</th><th class="num">Pkgs</th><th>Godown delivery</th></tr></thead><tbody>
+<% stock.forEach(g => { %><tr><td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a><div class="small text-muted">from <%= g.origin_name %></div></td><td><%= g.consignee_name %></td><td class="num"><%= g.packages %></td>
+<td><% if (can('ops')) { %><form method="post" action="/drs/gatepass" class="d-flex gap-1" data-confirm="Mark this GR delivered from godown?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gr_id" value="<%= g.id %>"><input class="form-control form-control-sm" name="received_by" placeholder="Collected by" required><button class="btn btn-sm btn-outline-success">Deliver</button></form><% } %></td></tr><% }) %>
+<% if (!stock.length) { %><tr><td colspan="4" class="text-muted text-center py-3">Nothing in stock.</td></tr><% } %></tbody></table></div></div></div>
+</div>
+<%- include('../partials/footer') %>

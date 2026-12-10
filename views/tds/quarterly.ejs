@@ -1,0 +1,17 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1>
+<form class="d-flex gap-1 no-print"><select class="form-select form-select-sm" name="fy"><% fys.forEach(f => { %><option value="<%= f %>" <%= f === fy ? 'selected' : '' %>>FY 20<%= f.slice(0,2) %>-<%= f.slice(2) %></option><% }) %></select>
+<select class="form-select form-select-sm" name="q"><% [1,2,3,4].forEach(x => { %><option value="<%= x %>" <%= x === q ? 'selected' : '' %>>Q<%= x %></option><% }) %></select><button class="btn btn-sm btn-outline-secondary">Show</button>
+<a class="btn btn-sm btn-outline-success" href="?fy=<%= fy %>&q=<%= q %>&format=csv">Deductee CSV</a></form></div>
+<%- include('_nav') %>
+<div class="alert <%= undeposited ? 'alert-warning' : 'alert-info' %> small">Form 140 (non-salary TDS on residents, earlier Form 26Q) is due on <b><%= h.fmtDate(due) %></b>.
+<%= undeposited ? undeposited + ' deductions are not yet deposited — record the challans first.' : 'All deductions are covered by challans.' %> The CSV has the deductee-wise columns the return needs; your CA or the return preparation utility uses it to build the statement.</div>
+<div class="card mb-3"><div class="card-header">Challans in this quarter</div><table class="table table-sm mb-0"><thead><tr><th>Head</th><th>Pay code</th><th>Month</th><th>BSR</th><th>Date</th><th>Serial</th><th class="num">Tax</th><th class="num">Interest</th><th class="num">Fee</th></tr></thead><tbody>
+<% challans.forEach(c => { %><tr><td><%= c.section_name %></td><td><%= c.pay_code %></td><td><%= c.period %></td><td><%= c.bsr_code %></td><td><%= h.fmtDate(c.challan_date) %></td><td><%= c.challan_serial %></td><td class="num"><%= h.money(c.tax) %></td><td class="num"><%= h.money(c.interest) %></td><td class="num"><%= h.money(c.fee) %></td></tr><% }) %>
+<% if (!challans.length) { %><tr><td colspan="9" class="text-muted">No challans yet.</td></tr><% } %></tbody></table></div>
+<div class="card"><div class="card-header">Deductee-wise details</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Code</th><th>PAN</th><th>Deductee</th><th>Type</th><th>Date</th><th class="num">Amount</th><th class="num">Rate</th><th class="num">TDS</th><th>Reason</th><th>Challan</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td><%= r.pay_code %></td><td class="<%= r.pan ? '' : 'text-danger' %>"><%= r.pan || 'PANNOTAVBL' %></td><td><%= r.deductee_name %></td><td><%= r.deductee_type %></td><td><%= h.fmtDate(r.tx_date) %></td><td class="num"><%= h.money(r.base_amount) %></td><td class="num"><%= r.rate %>%</td><td class="num"><%= h.money(r.tds_amount) %></td><td><%= r.reason_code %></td><td class="small"><%= r.bsr_code ? r.bsr_code + ' / ' + h.fmtDate(r.challan_date) + ' / ' + r.challan_serial : (r.tds_amount > 0 ? 'NOT DEPOSITED' : '') %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="10" class="text-muted text-center py-3">No deductions in this quarter.</td></tr><% } %></tbody></table></div>
+<div class="card-body small text-muted">Reason codes: T = transporter with declaration (no TDS), Y = below threshold, C = higher rate (no PAN), A = lower rate. These are the codes from Form 26Q. Confirm them in the Form 140 utility before filing.</div></div>
+<%- include('../partials/footer') %>

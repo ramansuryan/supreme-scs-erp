@@ -1,0 +1,8 @@
+<% const badge = { ACTIVE: 'success', DUE: 'warning', EXPIRED: 'danger', RENEWED: 'secondary', TERMINATED: 'dark' }; const label = { ACTIVE: 'Active', DUE: 'Renewal due', EXPIRED: 'Expired', RENEWED: 'Renewed', TERMINATED: 'Closed' }; %>
+<% list.forEach(a => { %><tr class="<%= a.state === 'EXPIRED' ? 'table-danger' : a.state === 'DUE' ? 'table-warning' : '' %>">
+<% if (showWarehouse) { %><td><a href="/warehouse/<%= a.warehouse_id %>"><%= a.warehouse_name %></a></td><% } %>
+<td><a href="/warehouse/agreement/<%= a.id %>"><%= KIND[a.kind] %></a><div class="small text-muted"><%= a.agreement_no || '' %></div></td><td><%= a.party_name %></td><td class="text-nowrap"><%= h.fmtDate(a.start_date) %></td>
+<td class="text-nowrap"><b><%= h.fmtDate(a.end_date) %></b><% if (['ACTIVE','DUE'].includes(a.state)) { %><div class="small <%= a.state === 'DUE' ? 'text-danger' : 'text-muted' %>"><%= a.days_left %> days left</div><% } else if (a.state === 'EXPIRED') { %><div class="small text-danger"><%= -a.days_left %> days ago</div><% } %></td>
+<td><span class="badge text-bg-<%= badge[a.state] %>"><%= label[a.state] %></span></td><td class="num"><%= a.monthly_rent ? h.money(a.monthly_rent) : '' %></td><td class="num"><%= a.security_deposit ? h.money(a.security_deposit) : '' %></td>
+<td><a href="/docs/agreement/<%= a.id %>?list=1" class="<%= a.docs ? '' : 'text-danger' %>"><i class="bi bi-paperclip"></i><%= a.docs || 'Attach' %></a></td>
+<td class="text-nowrap"><% if (['DUE','EXPIRED','ACTIVE'].includes(a.state)) { %><a class="btn btn-sm <%= a.state === 'ACTIVE' ? 'btn-outline-primary' : 'btn-primary' %>" href="/warehouse/<%= a.warehouse_id %>/agreement/new?renew=<%= a.id %>">Renew</a><% } %></td></tr><% }) %>

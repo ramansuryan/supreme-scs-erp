@@ -1,0 +1,12 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3">
+<table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %><br>PAN: <%= company.pan || '' %></td><td class="text-end"><b>LORRY HIRE CHALLAN</b><br>No: <b><%= l.lhc_no %></b><br>Date: <%= h.fmtDate(l.lhc_date) %></td></tr></table>
+<table class="mt-2"><tr><td><b>Vendor:</b> <%= l.vendor_name %><br>PAN: <%= l.vendor_pan || '' %> · Ph: <%= l.vendor_phone || '' %><br>Bank: <%= l.bank_name || '' %> A/c <%= l.bank_ac || '' %> IFSC <%= l.bank_ifsc || '' %></td>
+<td><b>Vehicle:</b> <%= l.vehicle_no %><br><b>Driver:</b> <%= l.driver_name || '' %> <%= l.driver_phone || '' %><br><b>Route:</b> <%= l.from_name || '' %> → <%= l.to_name || '' %><br><b>Manifest:</b> <%= l.manifest_no || '—' %></td></tr></table>
+<table class="mt-2" style="width:60%;margin-left:auto">
+<% [['Lorry hire', l.hire_amount], ['Loading/unloading', l.loading_charges], ['Other charges', l.other_charges], ['Detention', l.detention], ['Less: deductions', -l.deductions], ['Less: TDS @' + l.tds_rate + '%', -l.tds_amount]].forEach(([a, b]) => { %><tr><td><%= a %></td><td class="text-end"><%= h.money(b) %></td></tr><% }) %>
+<tr><th>Net payable</th><th class="text-end">₹ <%= h.money(l.net_payable) %></th></tr><tr><td>Advance</td><td class="text-end"><%= h.money(l.advance_amount) %></td></tr><tr><td>Balance</td><td class="text-end"><%= h.money(l.net_payable - l.advance_amount) %></td></tr></table>
+<p class="mt-2"><%= h.amountInWords(l.net_payable) %></p>
+<table class="noborder mt-5"><tr><td>Owner/driver's signature</td><td>Prepared by: <%= l.created_by_name || '' %></td><td class="text-end">Authorised signatory</td></tr></table>
+</div>
+<%- include('../partials/print-foot') %>

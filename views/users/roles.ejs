@@ -1,0 +1,10 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Roles & rights</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/users">Users</a><a class="btn btn-sm btn-primary" href="/users/roles/new"><i class="bi bi-plus"></i> New role</a></div></div>
+<p class="small text-muted">Each user has one role. A role is a set of rights; each right opens certain menus and actions. Edit a role to change what its users can do, or make new roles (for example "Branch manager", "Billing clerk").</p>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>Role</th><th>Users</th><th>Branches</th><% RIGHTS.forEach(([g]) => { %><th class="text-center small"><%= g %></th><% }) %><th></th></tr></thead><tbody>
+<% roles.forEach(r => { %><tr><td><b><%= r.label %></b><div class="small text-muted"><%= r.code %></div></td><td><%= counts.get(r.code) || 0 %></td><td class="small"><%= r.all_access || r.all_branches ? 'All' : 'Own only' %></td>
+<% RIGHTS.forEach(([g, list]) => { const n = r.all_access ? list.length : list.filter(x => r.perms.includes(x[0])).length; %><td class="text-center small <%= n === list.length ? 'text-success fw-semibold' : n ? '' : 'text-muted' %>"><%= n === list.length ? 'All' : n ? n + '/' + list.length : '—' %></td><% }) %>
+<td><% if (!r.all_access) { %><a class="btn btn-sm btn-outline-primary" href="/users/roles/<%= r.code %>">Edit rights</a><% } else { %><span class="small text-muted">Everything</span><% } %></td></tr><% }) %>
+</tbody></table></div></div>
+<%- include('../partials/footer') %>

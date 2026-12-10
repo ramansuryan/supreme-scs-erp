@@ -1,0 +1,97 @@
+<%- include('../partials/header') %>
+<div class="legacy-booking-screen legacy-register-screen" id="grRegister">
+  <div class="legacy-titlebar">
+    <strong>BOOKING COMPUTERIZE</strong>
+    <a href="/" class="legacy-close" title="Close">×</a>
+  </div>
+  <div class="legacy-companybar">
+    <span><b>Company :</b> <%= company.name %></span>
+    <span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span>
+    <span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-register-tabs">
+    <nav class="legacy-screen-tabs">
+      <a href="/gr" class="<%= !cancelledMode ? 'active' : '' %>">Search</a>
+      <a href="/gr/new">Entry</a>
+      <a href="/gr?status=CANCELLED" class="<%= cancelledMode ? 'active' : '' %>">Cancelled List</a>
+    </nav>
+  </div>
+  <form class="legacy-register-filter" method="get" action="/gr">
+    <% if (cancelledMode) { %><input type="hidden" name="status" value="CANCELLED"><% } %>
+    <% if (!cancelledMode) { %>
+      <label class="legacy-filter-status">Status
+        <select class="legacy-input" name="status">
+          <option value="">All</option>
+          <% Object.entries(STATUS).filter(([k]) => k !== 'CANCELLED').forEach(([k, v]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= v[0] %></option><% }) %>
+        </select>
+      </label>
+    <% } %>
+    <label>From Date <input type="date" class="legacy-input" name="from" value="<%= from %>"></label>
+    <label>To Date <input type="date" class="legacy-input" name="to" value="<%= to %>"></label>
+    <label>GR # <input class="legacy-input" name="gr_no" value="<%= grNo %>"></label>
+    <label class="legacy-register-keyword">Search <input class="legacy-input" name="q" value="<%= q %>" placeholder="GR / invoice / party / E-way Bill"></label>
+    <button class="legacy-show-booking" type="submit">SHOW BOOKING</button>
+  </form>
+  <form class="legacy-register-export" method="get" action="/gr/export">
+    <% if (cancelledMode) { %><input type="hidden" name="status" value="CANCELLED"><% } else if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+    <input type="hidden" name="from" value="<%= from %>">
+    <input type="hidden" name="to" value="<%= to %>">
+    <input type="hidden" name="gr_no" value="<%= grNo %>">
+    <input type="hidden" name="q" value="<%= q %>">
+    <button class="legacy-export-button" type="submit">Export to Excel</button>
+    <span class="legacy-results-note"><%= rows.length %> booking<%= rows.length === 1 ? '' : 's' %></span>
+    <% if (cancelledMode) { %>
+      <label class="legacy-list-search">Search <input class="legacy-input" data-list-search placeholder="Search cancelled bookings"></label>
+    <% } %>
+  </form>
+  <div class="legacy-register-table-wrap">
+    <table class="legacy-register-table <%= cancelledMode ? 'legacy-cancelled-table' : '' %>" id="grRegisterTable">
+      <% if (!cancelledMode) { %>
+        <thead>
+          <tr><th>S#</th><th>GR #</th><th>Indent #</th><th>GR Date</th><th>Origin</th><th>Destination</th><th>Customer</th><th>Consignor</th><th>Consignee</th><th>Sale Type</th><th>Freight</th><th>Other Charges</th><th>Amount</th><th>Status</th><th>Action</th></tr>
+          <tr class="legacy-column-filters">
+            <th></th>
+            <% [1, 2, 3, 4, 5, 6, 7, 8, 9, 13].forEach((col) => { %><th><input class="legacy-input" data-column-filter="<%= col %>" aria-label="Filter <%= ['GR #','Indent #','GR Date','Origin','Destination','Customer','Consignor','Consignee','Sale Type','Status'][[1,2,3,4,5,6,7,8,9,13].indexOf(col)] %>"></th><% }) %>
+            <% [10, 11, 12, 14].forEach(() => { %><th></th><% }) %>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((g, i) => { %><tr data-gr-row>
+            <td><%= i + 1 %></td><td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= g.invoice_no || '' %></td>
+            <td><%= h.fmtDate(g.gr_date) %></td><td><%= g.origin_name %></td><td><%= g.dest_name %></td>
+            <td><%= g.customer_name || '' %></td><td><%= g.consignor_name %></td><td><%= g.consignee_name %></td>
+            <td><%= g.payment_type %></td><td class="num"><%= h.money(g.freight) %></td><td class="num"><%= h.money(g.other_charges + g.docket_charges + g.loading_charges + g.door_delivery) %></td>
+            <td class="num"><%= h.money(g.total) %></td><td><%- include('../partials/status', { s: g.status }) %></td><td><a class="legacy-row-action" href="/gr/<%= g.id %>">Open</a></td>
+          </tr><% }) %>
+        </tbody>
+      <% } else { %>
+        <thead>
+          <tr><th>S#</th><th>GR #</th><th>GR Date</th><th>Origin</th><th>Destination</th><th>Consignor</th><th>Consignee</th><th>Sale Type</th><th>Freight</th><th>Other Charges</th><th>Amount</th><th>Cancel Reason</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((g, i) => { %><tr data-gr-row>
+            <td><%= i + 1 %></td><td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= h.fmtDate(g.gr_date) %></td>
+            <td><%= g.origin_name %></td><td><%= g.dest_name %></td><td><%= g.consignor_name %></td><td><%= g.consignee_name %></td>
+            <td><%= g.payment_type %></td><td class="num"><%= h.money(g.freight) %></td><td class="num"><%= h.money(g.other_charges + g.docket_charges + g.loading_charges + g.door_delivery) %></td>
+            <td class="num"><%= h.money(g.total) %></td><td><%= g.cancel_reason || '' %></td><td><a class="legacy-row-action" href="/gr/<%= g.id %>">Open</a></td>
+          </tr><% }) %>
+        </tbody>
+      <% } %>
+    </table>
+    <% if (!rows.length) { %><div class="legacy-no-results" data-empty-results>No items to display</div><% } else { %><div class="legacy-no-results d-none" data-empty-results>No items to display</div><% } %>
+  </div>
+  <div class="legacy-register-pager">
+    <div class="legacy-pager-buttons">
+      <button type="button" data-page-first aria-label="First page">|◀</button>
+      <button type="button" data-page-prev aria-label="Previous page">◀</button>
+      <span data-page-number>1</span>
+      <button type="button" data-page-next aria-label="Next page">▶</button>
+      <button type="button" data-page-last aria-label="Last page">▶|</button>
+    </div>
+    <label><select class="legacy-input" data-page-size><option>10</option><option>25</option><option>50</option><option>100</option></select> items per page</label>
+    <span class="legacy-pager-count" data-page-count></span>
+  </div>
+</div>
+<%- include('../partials/footer') %>

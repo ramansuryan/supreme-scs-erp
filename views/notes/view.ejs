@@ -1,0 +1,19 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= n.note_type === 'CN' ? 'Credit' : 'Debit' %> note <%= n.note_no %> <span class="badge text-bg-<%= { PENDING: 'warning', APPROVED: 'success', REJECTED: 'secondary', CANCELLED: 'dark' }[n.status] %>"><%= n.status.toLowerCase() %></span><%- include('../partials/history', { ref: n.note_no }) %></h1>
+<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/notes/<%= n.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a>
+<% if (n.status === 'PENDING' && can('cn_approve')) { %><form method="post" action="/notes/<%= n.id %>/approve" data-confirm="Approve and post this note?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-success">Approve</button></form>
+<form method="post" action="/notes/<%= n.id %>/reject" data-confirm="Reject this note?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Reject</button></form><% } %>
+<% if (n.status === 'APPROVED' && can('cn_approve')) { %><form method="post" action="/notes/<%= n.id %>/cancel" data-confirm="Cancel this approved note? Its entries will be reversed."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel</button></form><% } %>
+<% if (n.dn_bill_id) { %><a class="btn btn-sm btn-outline-primary" href="/billing/<%= n.dn_bill_id %>">Open as receivable</a><% } %></div></div>
+<div class="card"><div class="card-body row g-3 small">
+<div class="col-md-3"><div class="text-muted">Customer</div><b><%= n.customer_name %></b><div><%= n.gstin || 'Unregistered' %></div></div>
+<div class="col-md-3"><div class="text-muted">Date / branch</div><%= h.fmtDate(n.note_date) %> · <%= n.branch_name %></div>
+<div class="col-md-3"><div class="text-muted"><%= n.note_type === 'CN' ? 'Reduces bill' : 'Reference bill' %></div><%- n.bill_id ? `<a href="/billing/${n.bill_id}">${n.bill_no}</a> (${h.fmtDate(n.bill_date)})` : '—' %></div>
+<div class="col-md-3"><div class="text-muted">Reason</div><%= REASONS[n.note_type][n.reason_code] %><div><%= n.reason || '' %></div></div>
+<div class="col-md-3"><div class="text-muted">Amount before GST</div><b>₹ <%= h.money(n.taxable) %></b></div>
+<div class="col-md-3"><div class="text-muted">GST</div>₹ <%= h.money(n.gst_amount) %> <span class="text-muted">(<%= n.gst_rate %>%, <%= n.gst_paid_by === 'TRANSPORTER' ? 'forward charge' : 'reverse charge' %>)</span></div>
+<div class="col-md-3"><div class="text-muted">Total</div><b>₹ <%= h.money(n.total) %></b></div>
+<div class="col-md-3"><div class="text-muted">Trail</div>Raised by <%= n.created_name %><%= n.approved_name ? ' · ' + (n.status === 'REJECTED' ? 'rejected' : 'approved') + ' by ' + n.approved_name : '' %><%= n.reject_reason ? ': ' + n.reject_reason : '' %></div>
+<% if (n.irn) { %><div class="col-12"><div class="text-muted">E-invoice</div>IRN <%= n.irn %> · Ack <%= n.ack_no %> <%= n.ack_date || '' %></div><% } %>
+</div></div>
+<%- include('../partials/footer') %>

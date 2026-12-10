@@ -1,0 +1,10 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Audit trail check</h1><a class="btn btn-sm btn-outline-secondary" href="/audit">Back</a></div>
+<div class="alert <%= v.ok ? 'alert-success' : 'alert-danger' %>"><b><%= v.ok ? 'Audit trail intact.' : 'Problem found in the audit trail.' %></b>
+<%= v.entries %> entries checked; logging is active on <%= v.tables - v.uncovered.length %> of <%= v.tables %> tables.</div>
+<table class="table table-sm w-auto"><tr><td>Hash chain</td><td><%= v.broken ? `Broken at entry #${v.broken.id} (${v.broken.at}) — an entry was altered or removed outside the ERP` : 'Unbroken from the first entry' %></td></tr>
+<tr><td>Entries missing at the end</td><td><%= v.missingAtEnd ? v.missingAtEnd + ' — the latest entries were removed outside the ERP' : 'None' %></td></tr>
+<tr><td>Tables not being logged</td><td><%= v.uncovered.length ? v.uncovered.join(', ') : 'None' %></td></tr>
+<tr><td>Protection against editing/deleting the log</td><td><%= v.guards.length ? 'Missing: ' + v.guards.join(', ') : 'In place' %></td></tr>
+<tr><td>Latest hash</td><td><code class="small"><%= v.lastHash %></code><div class="small text-muted">Note this down (or print this page) at each period end; it lets your auditor confirm later that nothing before it has changed.</div></td></tr></table>
+<%- include('../partials/footer') %>

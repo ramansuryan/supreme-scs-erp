@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Prepare Freight Payment Advice</h1><a class="btn btn-sm btn-outline-secondary" href="/fpa">Back</a></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="row g-2 align-items-end">
+<div class="col-md-5"><label class="form-label req">Lorry owner / broker</label><select class="form-select form-select-sm" name="vendor_id" required><option value="">—</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= vendor && vendor.id === v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select></div>
+<div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="pod_only" value="1" id="po" <%= podOnly ? 'checked' : '' %>><label class="form-check-label small" for="po">Only challans whose PODs are all received</label></div></div>
+<div class="col-md-3"><button class="btn btn-sm btn-secondary w-100">Show challans</button></div></div></form>
+<% if (vendor) { %>
+<% if (!vendor.bank_ac || !vendor.bank_ifsc) { %><div class="alert alert-warning small">Bank account / IFSC of <%= vendor.name %> is missing. <a href="/masters/vendors/<%= vendor.id %>">Add it</a> before payment, so that the bank advice is complete.</div><% } %>
+<form method="post" action="/fpa/new" id="fpaForm"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="vendor_id" value="<%= vendor.id %>">
+<div class="card"><div class="card-header d-flex justify-content-between flex-wrap gap-2"><span>Payable challans of <b><%= vendor.name %></b> (<%= lhcs.length %>)</span>
+<span class="small">Selected <b data-count="f">0</b> · Payable ₹ <b id="fpaTotal">0.00</b></span></div>
+<div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="f"></th><th>LHC</th><th>Date</th><th>Vehicle</th><th>Route</th><th class="num">Net payable</th><th class="num">Already paid</th><th class="num">Outstanding</th><th>POD</th><th style="width:110px">Deduction ₹</th><th style="width:190px">Reason</th></tr></thead><tbody>
+<% lhcs.forEach(l => { %><tr><td><input type="checkbox" class="form-check-input" name="lhc_ids" value="<%= l.id %>" data-group="f" data-out="<%= l.outstanding %>" data-rate="<%= l.tds_rate %>" data-row="<%= l.id %>"></td>
+<td><a href="/lhc/<%= l.id %>" target="_blank"><%= l.lhc_no %></a><div class="small text-muted"><%= l.manifest_no || '' %></div></td><td><%= h.fmtDate(l.lhc_date) %></td><td><%= l.vehicle_no || '' %></td><td><%= l.from_code || '' %> → <%= l.to_code || '' %></td>
+<td class="num"><%= h.money(l.net_payable) %></td><td class="num"><%= h.money(l.advance_paid + l.balance_paid) %></td><td class="num fw-semibold"><%= h.money(l.outstanding) %></td>
+<td class="small <%= l.podsOk ? 'text-success' : 'text-danger' %>"><%= l.manifest_id ? l.pods + '/' + l.grs : 'n/a' %></td>
+<td><input type="number" min="0" step="0.01" class="form-control form-control-sm text-end" name="ded_<%= l.id %>" data-ded="<%= l.id %>" <%= l.balance_paid > 0 ? 'disabled title="Balance payment started"' : '' %>></td>
+<td><input class="form-control form-control-sm" name="why_<%= l.id %>" placeholder="Shortage, damage, late…"></td></tr><% }) %>
+<% if (!lhcs.length) { %><tr><td colspan="11" class="text-muted text-center py-4">No payable challans for this lorry owner<%= podOnly ? ' with all PODs received' : '' %>.</td></tr><% } %></tbody></table></div></div>
+<div class="row g-2 mt-2 align-items-end"><div class="col-md-2"><label class="form-label">FPA date</label><input type="date" class="form-control form-control-sm" name="fpa_date" value="<%= today %>"></div>
+<div class="col-md-6"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks"></div>
+<div class="col-md-4"><button class="btn btn-primary">Prepare FPA (send for approval)</button></div></div>
+<p class="small text-muted mt-2">Deductions reduce the lorry hire, and TDS is worked out again on the lower amount, so the payable falls by the deduction less its TDS. They are applied to the challans when the FPA is approved.</p>
+</form><% } %>
+<%- include('../partials/footer') %>

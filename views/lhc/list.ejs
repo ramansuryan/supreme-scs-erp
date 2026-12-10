@@ -1,0 +1,60 @@
+<%- include('../partials/header') %>
+<%
+  const query = `status=${encodeURIComponent(cancelled ? 'CANCELLED' : (status || ''))}&from=${encodeURIComponent(from || '')}&to=${encodeURIComponent(to || '')}&vendor=${encodeURIComponent(vendor || '')}&branch=${encodeURIComponent(branch || '')}&q=${encodeURIComponent(q || '')}`;
+  const tab = cancelled ? 'cancelled' : 'search';
+%>
+<div class="legacy-module-screen">
+  <div class="legacy-module-titlebar"><strong>THC - TRUCK HIRE CONTRACT</strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-module-tabs">
+    <a href="/lhc" class="<%= tab === 'search' ? 'active' : '' %>">Search</a>
+    <% if (can('lhc')) { %><a href="/lhc/pending">Pending Manifest</a><a href="/lhc/new">Entry</a><% } %>
+    <a href="/lhc?status=CANCELLED" class="<%= tab === 'cancelled' ? 'active' : '' %>">Cancelled List</a>
+  </div>
+  <div class="legacy-module-content">
+    <form class="legacy-manifest-filter" method="get" action="/lhc">
+      <% if (cancelled) { %><input type="hidden" name="status" value="CANCELLED"><% } %>
+      <label>Branch
+        <% if (branchList.length) { %><select name="branch"><option value="">ALL</option><% branchList.forEach(b => { %><option value="<%= b.id %>" <%= branch == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+        <% } else { %><input value="<%= workingBranch.name %>" readonly><% } %>
+      </label>
+      <label>Vendor<select name="vendor"><option value="">All vendors</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= vendor == v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select></label>
+      <label>From Date<input type="date" name="from" value="<%= from %>"></label>
+      <label>To Date<input type="date" name="to" value="<%= to %>"></label>
+      <label>LHC # / Vehicle<input name="q" value="<%= q %>" placeholder="Search..."></label>
+      <button class="legacy-blue-button" type="submit">SHOW LHC</button>
+    </form>
+    <div class="legacy-table-toolbar"><a class="legacy-blue-button" href="/lhc/export?<%= query %>">Export to Excel</a>
+      <label>Search <input type="search" data-legacy-search placeholder="search..."></label></div>
+    <div class="legacy-table-scroll" data-legacy-register>
+      <table class="legacy-data-table"><thead><tr>
+        <th>Action</th><th>S#</th><th>LHC #</th><th>Date</th><th>Branch</th><th>Mode Type</th><th>Mode Name</th>
+        <th>To Station</th><th>Vehicle #</th><th>Manifest Type</th><th>Manifest #</th><th>Pkgs</th><th>Gross Wt</th>
+        <th>Charge Wt</th><th>LHC Amount</th><th>Paid</th><th>Balance</th><th>Status</th>
+      </tr></thead><tbody>
+      <% rows.forEach((l, i) => { let details = {}; try { details = JSON.parse(l.details_json || '{}'); } catch (e) { details = {}; } const paid = l.advance_paid + l.balance_paid; %>
+        <tr data-legacy-row>
+          <td><a href="/lhc/<%= l.id %>">View</a><% if (!cancelled && can('lhc') && !l.cancelled && !paid) { %>
+            <form method="post" action="/lhc/<%= l.id %>/cancel" data-confirm="Cancel this unpaid challan?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="legacy-table-action" type="submit">Cancel</button></form>
+          <% } %></td>
+          <td><%= i + 1 %></td><td><a href="/lhc/<%= l.id %>"><%= l.lhc_no %></a></td><td><%= h.fmtDate(l.lhc_date) %></td>
+          <td><%= l.from_name || '' %></td><td><%= details.lhc_type || l.vehicle_type || '' %></td><td><%= l.vehicle_no || '' %></td>
+          <td><%= l.to_name || '' %></td><td><%= l.vehicle_no || '' %></td><td><%= details.manifest_type || '' %></td>
+          <td><%= l.manifest_no || '' %></td><td><%= l.manifest_pkgs || 0 %></td><td><%= details.weighbridge_weight || '' %></td>
+          <td><%= details.charge_weight || '' %></td><td><%= h.money(l.hire_amount) %></td><td><%= h.money(paid) %></td>
+          <td><%= l.cancelled ? '' : h.money(l.net_payable - paid) %></td><td><%- include('../partials/status', { s: l.status }) %></td>
+        </tr>
+      <% }) %></tbody></table>
+      <div class="legacy-register-empty" data-legacy-empty <%= rows.length ? 'hidden' : '' %>><%= cancelled ? 'No cancelled challans.' : 'No challans found.' %></div>
+    </div>
+    <div class="legacy-module-pager"><button type="button" data-legacy-prev>◀</button><span data-legacy-page>1</span><button type="button" data-legacy-next>▶</button>
+      <label><select data-legacy-page-size><option>10</option><option>25</option><option>50</option></select> items per page</label>
+      <span data-legacy-count><%= rows.length %> items</span>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

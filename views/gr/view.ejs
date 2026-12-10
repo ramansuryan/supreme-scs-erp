@@ -1,0 +1,64 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <h1>GR <%= g.gr_no %> <%- include('../partials/status', { s: g.status }) %><%- include('../partials/history', { ref: g.gr_no }) %></h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="/gr/<%= g.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a>
+    <% if (can('gr_edit') && !g.cancelled && !g.bill_id && ['BOOKED','ARRIVED'].includes(g.status) && g.current_branch_id === g.origin_branch_id) { %>
+      <a class="btn btn-sm btn-outline-primary" href="/gr/<%= g.id %>/edit"><i class="bi bi-pencil"></i> Edit</a>
+      <button class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#cancelBox" type="button">Cancel GR</button>
+    <% } %>
+    <% if (can('ops') && g.status === 'DELIVERED' && g.pod_status === 'PENDING') { %><a class="btn btn-sm btn-success" href="/pod?q=<%= encodeURIComponent(g.gr_no) %>">Enter POD</a><% } %>
+  </div>
+</div>
+<div class="collapse mb-3" id="cancelBox"><form class="card card-body" method="post" action="/gr/<%= g.id %>/cancel" data-confirm="Cancel this GR? This cannot be undone.">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><label class="form-label req">Reason for cancelling</label>
+  <div class="d-flex gap-2"><input class="form-control form-control-sm" name="reason" required><button class="btn btn-sm btn-danger">Confirm cancel</button></div></form></div>
+<% if (g.cancelled) { %><div class="alert alert-dark">Cancelled: <%= g.cancel_reason %></div><% } %>
+<div class="row g-3">
+<div class="col-lg-8">
+  <div class="card mb-3"><div class="card-body"><div class="row g-3 small">
+    <div class="col-md-4"><div class="text-muted">Date</div><b><%= h.fmtDate(g.gr_date) %></b></div>
+    <div class="col-md-4"><div class="text-muted">Route</div><b><%= g.origin_name %> → <%= g.dest_name %></b></div>
+    <div class="col-md-4"><div class="text-muted">Currently at</div><b><%= g.status === 'IN_TRANSIT' ? 'In transit' : (g.current_name || '—') %></b></div>
+    <div class="col-md-4"><div class="text-muted">Payment type</div><b><%= PAYMENT_TYPES[g.payment_type] %></b></div>
+    <div class="col-md-4"><div class="text-muted">Billing party</div><b><%= g.customer_name || '—' %></b></div>
+    <div class="col-md-4"><div class="text-muted">Bill</div><b><%- g.bill_id ? `<a href="/billing/${g.bill_id}">${g.bill_no}</a>` : (g.payment_type === 'TBB' ? 'Not billed yet' : '—') %></b></div>
+    <div class="col-md-6"><div class="text-muted">Consignor</div><b><%= g.consignor_name %></b><div><%= g.consignor_gstin || '' %></div><div><%= g.consignor_address || '' %></div></div>
+    <div class="col-md-6"><div class="text-muted">Consignee</div><b><%= g.consignee_name %></b><div><%= g.consignee_gstin || '' %> <%= g.consignee_phone || '' %></div><div><%= g.consignee_address || '' %></div></div>
+    <div class="col-md-3"><div class="text-muted">Invoice</div><b><%= g.invoice_no || '—' %></b> · ₹<%= h.money(g.invoice_value) %></div>
+    <div class="col-md-3"><div class="text-muted">E-way bill</div><b><%= g.ewaybill_no || '—' %></b><%= g.ewaybill_expiry ? ' (till ' + h.fmtDate(g.ewaybill_expiry) + ')' : '' %></div>
+    <div class="col-md-3"><div class="text-muted">Packages / weight</div><b><%= g.packages %></b> pkgs · <%= g.actual_weight %> / <%= g.charged_weight %> kg</div>
+    <div class="col-md-3"><div class="text-muted">Goods</div><b><%= g.goods_desc || '—' %></b></div>
+    <div class="col-md-3"><div class="text-muted">Pickup / delivery</div><b><%= g.pickup_from || '—' %></b> → <%= g.delivery_point || g.dest_name %></div>
+    <div class="col-md-3"><div class="text-muted">Service / load</div><b><%= g.service_product || '—' %></b> · <%= g.load_type || '—' %></div>
+    <div class="col-md-3"><div class="text-muted">Vehicle / route</div><b><%= g.vehicle_number || '—' %></b> · <%= g.route || '—' %></div>
+    <div class="col-md-3"><div class="text-muted">Delivery / distance</div><b><%= g.delivery_type || '—' %></b> · <%= g.distance_km || 0 %> km</div>
+    <div class="col-md-3"><div class="text-muted">Invoice date</div><b><%= g.invoice_date ? h.fmtDate(g.invoice_date) : '—' %></b></div>
+    <div class="col-md-3"><div class="text-muted">Private mark / PO</div><b><%= g.private_mark_seal || '—' %></b> · <%= g.po_reference || '—' %></div>
+    <div class="col-md-3"><div class="text-muted">COD / insurance</div><b><%= g.cod_required ? 'Yes ₹' + h.money(g.cod_amount) : 'No' %></b> · ₹<%= h.money(g.insurance_amount) %></div>
+    <% if (g.status === 'DELIVERED') { %>
+      <div class="col-md-4"><div class="text-muted">Delivered</div><b><%= g.delivered_at %></b> to <%= g.delivered_to || '—' %></div>
+      <div class="col-md-4"><div class="text-muted">POD</div><%- include('../partials/status', { s: g.pod_status }) %> <%= g.pod_date ? h.fmtDate(g.pod_date) : '' %> <% if (g.pod_file) { %><a href="/pod/<%= g.id %>/file" target="_blank">View POD</a><% } %></div>
+      <% if (g.pod_status === 'RECEIVED') { %>
+        <div class="col-md-4"><div class="text-muted">POD packages</div>Received: <b><%= g.pod_received_packages ?? g.packages %></b> · Lost: <b><%= g.pod_lost_packages || 0 %></b> · Damaged: <b><%= g.pod_damaged_packages || 0 %></b></div>
+      <% } %>
+    <% } %>
+    <% if (g.remarks) { %><div class="col-12"><div class="text-muted">Remarks</div><%= g.remarks %></div><% } %>
+    <% if (g.special_instruction) { %><div class="col-12"><div class="text-muted">Special instructions</div><%= g.special_instruction %></div><% } %>
+  </div></div></div>
+  <div class="card"><div class="card-header">Manifests</div><table class="table table-sm mb-0"><thead><tr><th>Manifest</th><th>Date</th><th>From → To</th><th>Vehicle</th><th>Status</th></tr></thead><tbody>
+    <% manifests.forEach(m => { %><tr><td><a href="/manifest/<%= m.id %>"><%= m.manifest_no %></a></td><td><%= h.fmtDate(m.manifest_date) %></td><td><%= m.from_name %> → <%= m.to_name %></td><td><%= m.vehicle_no || '' %></td><td><%- include('../partials/status', { s: m.status }) %></td></tr><% }) %>
+    <% if (!manifests.length) { %><tr><td colspan="5" class="text-muted">Not manifested yet.</td></tr><% } %>
+  </tbody></table></div>
+</div>
+<div class="col-lg-4">
+  <div class="card mb-3"><div class="card-header">Charges</div><table class="table table-sm mb-0">
+    <% [['Freight', g.freight], ['Docket', g.docket_charges], ['Loading/unloading', g.loading_charges], ['Door delivery', g.door_delivery], ['Other', g.other_charges], ['Sub-total', g.sub_total], ['GST ' + g.gst_rate + '% (' + g.gst_paid_by.toLowerCase() + ')', g.gst_amount]].forEach(([l, v]) => { %>
+      <tr><td><%= l %></td><td class="num"><%= h.money(v) %></td></tr><% }) %>
+    <tr class="fw-bold"><td>Total</td><td class="num">₹ <%= h.money(g.total) %></td></tr></table></div>
+  <div class="card"><div class="card-header">Tracking history</div><div class="card-body"><ul class="timeline mb-0">
+    <% events.forEach(e => { %><li><b><%= e.event.replace(/_/g, ' ') %></b> <span class="text-muted small"><%= e.at %></span><div class="small"><%= e.branch_name || '' %><%= e.details ? ' · ' + e.details : '' %></div><div class="small text-muted"><%= e.user_name || '' %></div></li><% }) %>
+  </ul></div></div>
+</div>
+</div>
+<%- include('../partials/footer') %>

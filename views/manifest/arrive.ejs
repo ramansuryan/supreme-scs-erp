@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Receive <%= m.vehicle_no || '' %> — manifest <%= m.manifest_no %></h1></div>
+<p class="text-muted">From <b><%= m.from_name %></b>, despatched <%= m.dispatched_at %>. Untick any GR not found in the vehicle and correct package counts for short or excess.</p>
+<form method="post" action="/manifest/<%= m.id %>/arrive" data-confirm="Confirm arrival of this vehicle?">
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="rc" checked></th><th>GR no.</th><th>Destination</th><th>Consignee</th><th class="num">Pkgs booked</th><th style="width:130px">Pkgs received</th></tr></thead>
+<tbody><% m.items.forEach(g => { %><tr>
+  <td><input type="checkbox" class="form-check-input" name="received" value="<%= g.id %>" data-group="rc" checked></td>
+  <td><%= g.gr_no %></td><td><%= g.dest_name %><%= g.dest_branch_id !== m.to_branch_id ? ' (transit)' : '' %></td><td><%= g.consignee_name %></td>
+  <td class="num"><%= g.packages %></td><td><input type="number" min="0" class="form-control form-control-sm" name="pkgs_<%= g.id %>" value="<%= g.packages %>"></td>
+</tr><% }) %></tbody></table></div></div>
+<div class="mt-3"><label class="form-label">Arrival remarks</label><input class="form-control form-control-sm mb-3" name="arrival_remarks">
+<button class="btn btn-success">Confirm arrival (<span data-count="rc">0</span> GRs received)</button></div>
+</form>
+<%- include('../partials/footer') %>

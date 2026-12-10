@@ -1,0 +1,92 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>GSTR-3B · <%= label %></h1><%- include('_pick') %></div>
+<%- include('_nav') %>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"><div class="small">Due <b><%= h.fmtDate(due) %></b><%- rr.gstr3b_filed_on ? ` · <span class="text-success">Filed ${h.fmtDate(rr.gstr3b_filed_on)} ARN ${rr.gstr3b_arn || ''}</span>` : '' %></div>
+<% if (!rr.gstr3b_filed_on) { %><form method="post" action="/gst/filed" class="d-flex gap-1 no-print"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gstin" value="<%= gstin %>"><input type="hidden" name="period" value="<%= period %>"><input type="hidden" name="form" value="3b">
+<input type="date" class="form-control form-control-sm" name="filed_on"><input class="form-control form-control-sm" name="arn" placeholder="ARN"><button class="btn btn-sm btn-outline-success text-nowrap">Mark filed</button></form><% } %></div>
+<% const row = (label, x, cols = ['taxable','igst','cgst','sgst']) => { %><tr><td><%= label %></td><% cols.forEach(k => { %><td class="num"><%= x && x[k] != null ? h.money(x[k]) : '—' %></td><% }) %></tr><% }; %>
+<div class="row g-3">
+<div class="col-xl-7">
+<div class="card mb-3"><div class="card-header">3.1 Outward supplies and inward supplies liable to reverse charge</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Nature of supplies</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST/UTGST</th></tr></thead><tbody>
+<% row('(a) Outward taxable supplies (other than zero rated, nil rated and exempted)', r.a) %>
+<% row('(b) Outward taxable supplies (zero rated)', { taxable: 0, igst: 0, cgst: null, sgst: null }) %>
+<% row('(c) Other outward supplies (nil rated, exempted)', { taxable: r.c.taxable }) %>
+<% row('(d) Inward supplies (liable to reverse charge)', r.d) %>
+<% row('(e) Non-GST outward supplies', { taxable: 0 }) %>
+</tbody></table></div>
+<div class="card-body small text-muted py-2">Not in 3.1: freight of ₹ <%= h.money(r.outwardRcm.taxable) %> billed under reverse charge, where the recipient pays GST of ₹ <%= h.money(r.outwardRcm.tax) %>. It is reported in GSTR-1 (table 4B) only. Confirm the treatment with your CA.</div></div>
+<div class="card mb-3"><div class="card-header">3.2 Inter-state supplies to unregistered persons (state-wise)</div><table class="table table-sm mb-0"><thead><tr><th>Place of supply</th><th class="num">Taxable value</th><th class="num">IGST</th></tr></thead><tbody>
+<% r.t32.forEach(x => { %><tr><td><%= x.pos %></td><td class="num"><%= h.money(x.taxable) %></td><td class="num"><%= h.money(x.igst) %></td></tr><% }) %>
+<% if (!r.t32.length) { %><tr><td colspan="3" class="text-muted">None.</td></tr><% } %></tbody></table></div>
+<div class="card mb-3"><div class="card-header">4. Eligible ITC</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Details</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<% const c3 = ['igst','cgst','sgst']; %>
+<% row('(A)(3) Inward supplies liable to reverse charge', r.d, c3) %>
+<% row('(A)(5) All other ITC', r.itcOther, c3) %>
+<% row('(B) ITC reversed', { igst: 0, cgst: 0, sgst: 0 }, c3) %>
+<% if (recon.totals.lines) { %><tr class="text-primary"><td>As per GSTR-2B (credit available)</td><td class="num"><%= h.money(recon.totals.head2b.igst) %></td><td class="num"><%= h.money(recon.totals.head2b.cgst) %></td><td class="num"><%= h.money(recon.totals.head2b.sgst) %></td></tr><% } %>
+<tr class="fw-bold"><td>(C) Net ITC available</td><td class="num"><%= h.money(r.itc.igst) %></td><td class="num"><%= h.money(r.itc.cgst) %></td><td class="num"><%= h.money(r.itc.sgst) %></td></tr>
+<% row('(D) Ineligible ITC (GST added to cost)', r.inelig, c3) %>
+</tbody></table></div>
+<div class="card-body small py-2"><% if (recon.totals.lines) { %><%= recon.notBooked.length %> invoices (tax ₹<%= h.money(recon.totals.notBooked) %>) are on GSTR-2B but not booked, and <%= recon.notIn2B.length %> booked bills are not on GSTR-2B. <a href="/gst/2b?gstin=<%= encodeURIComponent(gstin) %>&period=<%= period %>">Open reconciliation</a><% } else { %><span class="text-muted">GSTR-2B for this month is not imported. <a href="/gst/2b?gstin=<%= encodeURIComponent(gstin) %>&period=<%= period %>">Import it</a> to compare credit.</span><% } %></div></div>
+</div>
+<div class="col-xl-5">
+<div class="card mb-3"><div class="card-header">6.1 Payment of tax (from the ledgers, up to <%= h.fmtDate(r.to) %>)</div><table class="table table-sm mb-0">
+<thead><tr><th></th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<tr><td>Tax payable (forward charge)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(r.liab[k]) %></td><% }) %></tr>
+<tr><td>Input credit available</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(r.credit[k]) %></td><% }) %></tr>
+<% r.so.used.forEach(u => { %><tr class="small text-muted"><td>— <%= u.from %> credit used for <%= u.to %></td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= k === u.to ? h.money(u.amount) : '' %></td><% }) %></tr><% }) %>
+<tr><td>Cash after set-off</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(r.so.cash[k]) %></td><% }) %></tr>
+<tr><td>Reverse charge (cash only)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(r.rcmCash[k]) %></td><% }) %></tr>
+<tr class="fw-bold"><td>Cash to pay</td><td class="num" colspan="3">₹ <%= h.money(r.cashTotal) %></td></tr>
+<tr><td>Credit carried forward</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(r.so.carry[k]) %></td><% }) %></tr>
+</tbody></table>
+<div class="card-body small text-muted py-2">IGST credit is used first, then CGST and SGST credit. CGST credit never pays SGST, and SGST credit never pays CGST. Reverse-charge tax is paid in cash only.</div></div>
+<% const OUTK = { IGST: 'IGST_OUT', CGST: 'CGST_OUT', SGST: 'SGST_OUT' }, INK = { IGST: 'INPUT_IGST', CGST: 'INPUT_CGST', SGST: 'INPUT_SGST' }, RCMK = { IGST: 'RCM_IGST', CGST: 'RCM_CGST', SGST: 'RCM_SGST' }; %>
+<div class="card mb-3"><div class="card-header">Knock off GST paid on the portal</div><div class="card-body">
+<% if (ko) { %>
+<p class="small mb-2">Knocked off on <b><%= h.fmtDate(rr.paid_on) %></b> using the portal's figures. <%- rr.setoff_voucher_id ? `<a href="/accounts/vouchers/${rr.setoff_voucher_id}">Set-off journal</a>` : '' %> <%- rr.payment_voucher_id ? ` · <a href="/accounts/vouchers/${rr.payment_voucher_id}">Cash payment ₹${h.money(rr.cash_paid)}</a>` : '' %> <%= rr.cin ? '· CIN ' + rr.cin : '' %></p>
+<table class="table table-sm mb-2"><thead><tr><th></th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<tr><td>Tax payable (portal)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(ko.liab[k]) %></td><% }) %></tr>
+<tr class="text-muted small"><td>Tax payable (books)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(ko.erp.liab[k]) %></td><% }) %></tr>
+<tr><td>Paid from credit</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(ko.used.filter(u => u.to === k).reduce((s,u)=>s+u.amount,0)) %></td><% }) %></tr>
+<tr><td>Paid in cash</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(ko.cash[k]) %></td><% }) %></tr>
+<tr><td>Reverse charge (cash)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num"><%= h.money(ko.rcm[k]) %></td><% }) %></tr></tbody></table>
+<form method="post" action="/gst/gstr3b/undo" data-confirm="Undo this knock-off? Both vouchers will be cancelled so you can enter it again."><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gstin" value="<%= gstin %>"><input type="hidden" name="period" value="<%= period %>"><button class="btn btn-sm btn-outline-danger">Undo and re-enter</button></form>
+<% } else { %>
+<p class="small text-muted">After paying on the portal, copy the figures from GSTR-3B table 6.1 (tax payable, paid through ITC, paid in cash). The boxes are filled with the ERP's own calculation. Change them to match the portal.</p>
+<form method="post" action="/gst/gstr3b/pay" id="koForm" data-confirm="Post this knock-off as per the portal figures?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gstin" value="<%= gstin %>"><input type="hidden" name="period" value="<%= period %>">
+<div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr><th></th><th>IGST</th><th>CGST</th><th>SGST</th></tr></thead><tbody>
+<tr><td class="small">Tax payable (other than reverse charge)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="liab_<%= k %>" value="<%= r.liab[k] %>" data-liab="<%= k %>"></td><% }) %></tr>
+<tr><td class="small">Paid through IGST credit</td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_IGST_IGST" data-use="IGST" value="<%= (r.so.used.find(u => u.from === 'IGST' && u.to === 'IGST') || {}).amount || 0 %>"></td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_IGST_CGST" data-use="CGST" value="<%= (r.so.used.find(u => u.from === 'IGST' && u.to === 'CGST') || {}).amount || 0 %>"></td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_IGST_SGST" data-use="SGST" value="<%= (r.so.used.find(u => u.from === 'IGST' && u.to === 'SGST') || {}).amount || 0 %>"></td></tr>
+<tr><td class="small">Paid through CGST credit</td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_CGST_IGST" data-use="IGST" value="<%= (r.so.used.find(u => u.from === 'CGST' && u.to === 'IGST') || {}).amount || 0 %>"></td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_CGST_CGST" data-use="CGST" value="<%= (r.so.used.find(u => u.from === 'CGST' && u.to === 'CGST') || {}).amount || 0 %>"></td><td class="text-muted small text-center">not allowed</td></tr>
+<tr><td class="small">Paid through SGST credit</td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_SGST_IGST" data-use="IGST" value="<%= (r.so.used.find(u => u.from === 'SGST' && u.to === 'IGST') || {}).amount || 0 %>"></td><td class="text-muted small text-center">not allowed</td><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="use_SGST_SGST" data-use="SGST" value="<%= (r.so.used.find(u => u.from === 'SGST' && u.to === 'SGST') || {}).amount || 0 %>"></td></tr>
+<tr class="fw-semibold"><td class="small">Paid in cash (worked out)</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num" data-cash="<%= k %>">0.00</td><% }) %></tr>
+<tr><td class="small">Reverse charge tax paid in cash</td><% ['IGST','CGST','SGST'].forEach(k => { %><td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" name="rcm_<%= k %>" value="<%= r.rcmCash[k] %>" data-rcm></td><% }) %></tr>
+</tbody></table></div>
+<div class="row g-2">
+<div class="col-6"><label class="form-label">Interest ₹</label><input type="number" min="0" step="0.01" class="form-control form-control-sm" name="interest" value="0" data-extra></div>
+<div class="col-6"><label class="form-label">Late fee ₹</label><input type="number" min="0" step="0.01" class="form-control form-control-sm" name="late_fee" value="0" data-extra></div>
+<div class="col-6"><label class="form-label">Payment date</label><input type="date" class="form-control form-control-sm" name="paid_on" value="<%= today %>"></div>
+<div class="col-6"><label class="form-label">Paid from</label><select class="form-select form-select-sm" name="bank_account_id"><% banks.forEach(b => { %><option value="<%= b.id %>"><%= b.name %></option><% }) %></select></div>
+<div class="col-6"><label class="form-label">Challan CPIN</label><input class="form-control form-control-sm" name="cpin"></div>
+<div class="col-6"><label class="form-label">CIN</label><input class="form-control form-control-sm" name="cin"></div>
+<div class="col-12 d-flex justify-content-between align-items-center"><b>Total cash: ₹ <span id="koCash">0.00</span></b><button class="btn btn-sm btn-primary">Post knock-off</button></div></div>
+<div class="small text-danger mt-1" id="koWarn"></div>
+</form>
+<% } %></div></div>
+<div class="card"><div class="card-header">Position in books for <%= gstin %> (up to <%= h.fmtDate(r.to) %>, after knock-off)</div>
+<table class="table table-sm mb-0"><thead><tr><th></th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<tr><td>Output tax still payable</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num <%= Math.abs(lb[OUTK[k]]) > 0.5 ? 'text-danger fw-bold' : '' %>"><%= h.money(-lb[OUTK[k]]) %></td><% }) %></tr>
+<tr><td>Input credit in books</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num <%= lb[INK[k]] < -0.5 ? 'text-danger fw-bold' : '' %>"><%= h.money(lb[INK[k]]) %></td><% }) %></tr>
+<tr><td>Reverse charge still payable</td><% ['IGST','CGST','SGST'].forEach(k => { %><td class="num <%= Math.abs(lb[RCMK[k]]) > 0.5 ? 'text-danger fw-bold' : '' %>"><%= h.money(-lb[RCMK[k]]) %></td><% }) %></tr>
+</tbody></table>
+<div class="card-body small">
+<% const negIn = ['IGST','CGST','SGST'].filter(k => lb[INK[k]] < -0.5); const outLeft = ['IGST','CGST','SGST'].filter(k => Math.abs(lb[OUTK[k]]) > 0.5); %>
+<% if (ko && negIn.length) { %><p class="text-danger mb-1"><b>Credit used on the portal is more than the credit booked</b> (<%= negIn.map(k => k + ' ₹' + h.money(-lb[INK[k]])).join(', ') %>). This usually means invoices are on your GSTR-2B but not yet booked in the ERP<%= recon.totals.lines ? ` (₹${h.money(recon.totals.notBooked + recon.totals.deferred)} on the portal, not booked)` : '' %>. <a href="/gst/2b?gstin=<%= encodeURIComponent(gstin) %>&period=<%= period %>#notbooked">Book them from the GSTR-2B reconciliation</a> and this will clear.</p><% } %>
+<% if (ko && outLeft.length) { %><p class="text-danger mb-1"><b>Output tax in books is different from the portal</b> (<%= outLeft.map(k => k + ' ₹' + h.money(-lb[OUTK[k]])).join(', ') %>). Compare GSTR-1 here with what was filed: a bill may be missing from the return, or added later in the ERP.</p><% } %>
+<% if (ko && !negIn.length && !outLeft.length) { %><p class="text-success mb-0">Books agree with the portal: output tax is cleared, and the remaining input credit is carried forward.</p><% } %>
+<% if (!ko) { %><p class="text-muted mb-0">After you post the knock-off, any difference left here shows where the books and the portal disagree.</p><% } %>
+</div></div>
+</div></div>
+<%- include('../partials/footer') %>

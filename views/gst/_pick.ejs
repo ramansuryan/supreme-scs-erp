@@ -1,0 +1,3 @@
+<form class="d-flex gap-1 flex-wrap no-print"><select class="form-select form-select-sm w-auto" name="gstin"><% regs.forEach(r => { %><option value="<%= r.gstin %>" <%= r.gstin === gstin ? 'selected' : '' %>><%= r.gstin %> · <%= r.state %></option><% }) %></select>
+<select class="form-select form-select-sm w-auto" name="period"><% periods.forEach(p => { %><option value="<%= p %>" <%= p === period ? 'selected' : '' %>><%= new Date(p + '-01T00:00:00Z').toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) %></option><% }) %></select>
+<button class="btn btn-sm btn-outline-secondary">Show</button><button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button></form>

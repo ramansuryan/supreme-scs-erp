@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>New money receipt</h1></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="d-flex gap-2 align-items-end"><div style="min-width:320px"><label class="form-label req">Customer</label><select class="form-select form-select-sm auto-submit" name="customer_id"><option value="">—</option>
+<% customers.forEach(c => { %><option value="<%= c.id %>" <%= customer && customer.id === c.id ? 'selected' : '' %>><%= c.name %> (<%= c.code %>)</option><% }) %></select></div></div></form>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<% if (customer) { %>
+<form method="post" action="/receipts/new" id="mrForm"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="customer_id" value="<%= customer.id %>">
+<div class="card mb-3"><div class="card-body"><div class="row g-2">
+<div class="col-md-2"><label class="form-label">Date</label><input type="date" class="form-control form-control-sm" name="mr_date" value="<%= body.mr_date || today %>"></div>
+<div class="col-md-2"><label class="form-label req">Amount received ₹</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="amount" value="<%= body.amount || '' %>" required></div>
+<div class="col-md-2"><label class="form-label">TDS deducted by customer ₹</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="tds_amount" value="<%= body.tds_amount || '' %>"></div>
+<div class="col-md-2"><label class="form-label">Other deduction ₹</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="deduction" value="<%= body.deduction || '' %>"></div>
+<div class="col-md-2"><label class="form-label req">Mode</label><select class="form-select form-select-sm" name="mode"><% ['NEFT/RTGS','UPI','CHEQUE','CASH'].forEach(x => { %><option <%= body.mode === x ? 'selected' : '' %>><%= x %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">UTR / cheque no.</label><input class="form-control form-control-sm" name="ref_no" value="<%= body.ref_no || '' %>"></div>
+<div class="col-md-4"><label class="form-label req">Deposited to (cash / bank ledger)</label><select class="form-select form-select-sm" name="account_id">
+<% cashBank.forEach(a => { %><option value="<%= a.id %>" <%= (body.account_id ? body.account_id == a.id : (body.mode === 'CASH' ? a.id === defCash : a.id === defBank)) ? 'selected' : '' %>><%= a.name %></option><% }) %></select></div>
+<div class="col-md-4"><label class="form-label">Customer's bank</label><input class="form-control form-control-sm" name="bank" value="<%= body.bank || '' %>"></div>
+<div class="col-md-4"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks" value="<%= body.remarks || '' %>"></div>
+</div></div></div>
+<div class="card"><div class="card-header d-flex justify-content-between align-items-center"><span>Adjust against open bills</span>
+<span class="small">Allocated ₹ <b id="allocUsed">0</b> · Left (on account) ₹ <b id="allocLeft">0</b> <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="autoAlloc">Auto-adjust oldest first</button></span></div>
+<div class="table-responsive"><table class="table table-sm mb-0 align-middle"><thead><tr><th>Bill no.</th><th>Date</th><th>Due</th><th class="num">Total</th><th class="num">Received</th><th class="num">Balance</th><th style="width:160px">Adjust ₹</th></tr></thead><tbody>
+<% bills.forEach(bl => { const due = bl.total - bl.received; %><tr><td><a href="/billing/<%= bl.id %>" target="_blank"><%= bl.bill_no %></a></td><td><%= h.fmtDate(bl.bill_date) %></td><td><%= h.fmtDate(bl.due_date) %></td><td class="num"><%= h.money(bl.total) %></td><td class="num"><%= h.money(bl.received) %></td><td class="num fw-bold"><%= h.money(due) %></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm" name="alloc_<%= bl.id %>" data-alloc data-due="<%= due.toFixed(2) %>" value="<%= body['alloc_' + bl.id] || '' %>"></td></tr><% }) %>
+<% if (!bills.length) { %><tr><td colspan="7" class="text-muted text-center py-3">No open bills — the whole amount will be kept on account.</td></tr><% } %></tbody></table></div></div>
+<button class="btn btn-primary mt-3">Save receipt</button></form>
+<% } %>
+<%- include('../partials/footer') %>

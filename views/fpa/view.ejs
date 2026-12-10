@@ -1,0 +1,29 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>FPA <%= f.fpa_no %> <%- include('../partials/status', { s: { DRAFT: 'PENDING', APPROVED: 'OPEN', PAID: 'PAID', CANCELLED: 'CANCELLED' }[f.status] }) %> <span class="fs-6 text-muted"><%= { DRAFT: 'waiting for approval', APPROVED: 'approved — to pay', PAID: 'paid', CANCELLED: 'cancelled' }[f.status] %></span><%- include('../partials/history', { ref: f.fpa_no }) %></h1>
+<div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-secondary" href="/fpa/<%= f.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print advice</a>
+<% if (['APPROVED','PAID'].includes(f.status) && can('lhc_pay')) { %><a class="btn btn-sm btn-outline-success" href="/fpa/<%= f.id %>/bank.csv">Bank advice CSV</a><% } %>
+<% if (f.status === 'DRAFT' && can('lhc_pay')) { %><form method="post" action="/fpa/<%= f.id %>/approve" data-confirm="Approve this FPA? Deductions will be applied to the challans."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-success">Approve</button></form><% } %>
+<% if (['DRAFT','APPROVED'].includes(f.status)) { %><form method="post" action="/fpa/<%= f.id %>/cancel" data-confirm="Cancel this FPA?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel</button></form><% } %>
+<% if (f.voucher_id) { %><a class="btn btn-sm btn-outline-primary" href="/accounts/vouchers/<%= f.voucher_id %>">Payment voucher</a><% } %></div></div>
+<div class="card mb-3"><div class="card-body row g-3 small">
+<div class="col-md-3"><div class="text-muted">Lorry owner / broker</div><b><%= f.vendor_name %></b><div>PAN <%= f.pan || '—' %> · <%= f.vendor_phone || '' %></div></div>
+<div class="col-md-3"><div class="text-muted">Bank</div><%- f.bank_ac ? `${f.bank_name || ''} · A/c ${f.bank_ac} · ${f.bank_ifsc || ''}` : '<span class="text-danger">Bank details missing in vendor master</span>' %></div>
+<div class="col-md-2"><div class="text-muted">Date / branch</div><%= h.fmtDate(f.fpa_date) %> · <%= f.branch_name %></div>
+<div class="col-md-4"><div class="text-muted">Trail</div>Prepared by <%= f.prepared_name %><%= f.approved_name ? ' · approved by ' + f.approved_name + ' ' + f.approved_at : '' %><%= f.paid_name ? ' · paid by ' + f.paid_name + ' on ' + h.fmtDate(f.paid_on) + ' (' + f.mode + ' ' + (f.utr || '') + ')' : '' %><%= f.cancel_reason ? ' · ' + f.cancel_reason : '' %></div>
+</div></div>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>LHC</th><th>Date</th><th>Vehicle</th><th>Route</th><th class="num">Hire + extras</th><th class="num">TDS</th><th class="num">Net payable</th><th class="num">Paid before</th><th class="num">Deduction</th><th>Reason</th><th class="num">This advice</th></tr></thead><tbody>
+<% f.lines.forEach(x => { %><tr><td><a href="/lhc/<%= x.lhc_id %>"><%= x.lhc_no %></a></td><td><%= h.fmtDate(x.lhc_date) %></td><td><%= x.vehicle_no || '' %></td><td><%= x.from_code || '' %> → <%= x.to_code || '' %></td>
+<td class="num"><%= h.money(x.hire_amount + x.loading_charges + x.other_charges + x.detention) %></td><td class="num"><%= h.money(x.tds_amount) %></td><td class="num"><%= h.money(x.net_payable) %></td>
+<td class="num"><%= h.money(f.status === 'PAID' ? x.net_payable - x.amount : x.advance_paid + x.balance_paid) %></td><td class="num"><%= x.deduction ? h.money(x.deduction) : '' %></td><td class="small"><%= x.deduction_reason || '' %></td><td class="num fw-semibold"><%= h.money(x.amount) %></td></tr><% }) %>
+<tr class="fw-bold"><td colspan="8">Total — <%= f.lines.length %> challan<%= f.lines.length === 1 ? '' : 's' %></td><td class="num"><%= h.money(f.deduction) %></td><td></td><td class="num">₹ <%= h.money(f.net_amount) %></td></tr></tbody></table></div></div>
+<% if (f.status === 'APPROVED' && can('lhc_pay')) { %>
+<div class="card" style="max-width:820px"><div class="card-header">Record payment</div><div class="card-body">
+<form method="post" action="/fpa/<%= f.id %>/pay" class="row g-2" data-confirm="Record payment of this FPA?"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-md-3"><label class="form-label">Date</label><input type="date" class="form-control form-control-sm" name="paid_on" value="<%= today %>"></div>
+<div class="col-md-3"><label class="form-label">Paid from</label><select class="form-select form-select-sm" name="bank_account_id"><% banks.forEach(b => { %><option value="<%= b.id %>"><%= b.name %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">Mode</label><select class="form-select form-select-sm" name="mode"><% ['NEFT/RTGS','IMPS','UPI','CHEQUE'].forEach(m => { %><option><%= m %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">UTR / cheque</label><input class="form-control form-control-sm" name="utr" required></div>
+<div class="col-md-2 d-flex align-items-end"><button class="btn btn-sm btn-success w-100">Pay ₹ <%= h.money(f.net_amount) %></button></div></form>
+<p class="small text-muted mt-2 mb-0">One payment voucher is posted (Dr lorry owner, Cr bank), and each challan is marked paid. Any advance still due is paid first, then the balance.</p></div></div><% } %>
+<%- include('../partials/footer') %>

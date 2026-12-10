@@ -1,0 +1,8 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS deducted by customers</h1><form class="d-flex gap-1"><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"><button class="btn btn-sm btn-outline-secondary">Show</button></form></div>
+<%- include('_nav') %>
+<div class="card"><div class="card-header d-flex justify-content-between"><span>Match with Form 26AS / AIS before filing the income-tax return</span><a href="/accounts/ledger/<%= recAcc %>">TDS Receivable ledger: ₹ <%= h.money(bal) %></a></div>
+<table class="table table-sm mb-0"><thead><tr><th>Customer</th><th>PAN</th><th class="num">Receipts</th><th class="num">Amount received</th><th class="num">TDS deducted</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td><%= r.name %></td><td><%= r.pan || (r.gstin ? r.gstin.slice(2,12) : '') %></td><td class="num"><%= r.n %></td><td class="num"><%= h.money(r.received) %></td><td class="num"><%= h.money(r.tds) %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="5" class="text-muted text-center py-3">None in this period.</td></tr><% } %></tbody></table></div>
+<%- include('../partials/footer') %>

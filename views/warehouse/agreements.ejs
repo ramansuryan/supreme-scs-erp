@@ -1,0 +1,10 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Warehouse agreements</h1><a class="btn btn-sm btn-outline-secondary" href="/warehouse">Warehouses</a></div>
+<div class="mb-3 d-flex gap-2">
+<a class="btn btn-sm <%= state === 'ALERT' ? 'btn-danger' : 'btn-outline-danger' %>" href="?state=ALERT">Due for renewal / expired (<%= counts.ALERT %>)</a>
+<a class="btn btn-sm <%= state === 'ACTIVE' ? 'btn-success' : 'btn-outline-success' %>" href="?state=ACTIVE">Active (<%= counts.ACTIVE %>)</a>
+<a class="btn btn-sm <%= state === 'all' ? 'btn-secondary' : 'btn-outline-secondary' %>" href="?state=all">All (<%= counts.all %>)</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle"><thead><tr><th>Warehouse</th><th>Agreement</th><th>Party</th><th>From</th><th>Expires</th><th>Status</th><th class="num">Rent / month</th><th class="num">Deposit</th><th><i class="bi bi-paperclip"></i></th><th></th></tr></thead><tbody>
+<%- include('_agreement-rows', { list: rows, showWarehouse: true }) %>
+<% if (!rows.length) { %><tr><td colspan="10" class="text-center text-muted py-4"><%= state === 'ALERT' ? 'No agreement is due for renewal.' : 'No agreements.' %></td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

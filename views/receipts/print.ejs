@@ -1,0 +1,9 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3" style="max-width:700px">
+<table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %></td><td class="text-end"><b>MONEY RECEIPT</b><br>No: <b><%= m.mr_no %></b><br>Date: <%= h.fmtDate(m.mr_date) %></td></tr></table>
+<p class="mt-3">Received with thanks from <b><%= m.customer_name %></b> the sum of <b><%= h.amountInWords(m.amount) %></b> (₹ <%= h.money(m.amount) %>) by <%= m.mode %> <%= m.ref_no ? 'ref. ' + m.ref_no : '' %> <%= m.bank ? 'on ' + m.bank : '' %>.</p>
+<% if (m.tds_amount || m.deduction) { %><p>TDS ₹<%= h.money(m.tds_amount) %> · Deduction ₹<%= h.money(m.deduction) %></p><% } %>
+<% if (m.allocs.length) { %><table><tr><th>Against bill</th><th>Date</th><th class="text-end">Amount</th></tr><% m.allocs.forEach(a => { %><tr><td><%= a.bill_no %></td><td><%= h.fmtDate(a.bill_date) %></td><td class="text-end"><%= h.money(a.amount) %></td></tr><% }) %></table><% } %>
+<table class="noborder mt-5"><tr><td><%= m.cancelled ? 'CANCELLED' : '' %></td><td class="text-end">For <%= company.name %><br><br>Authorised signatory</td></tr></table>
+</div>
+<%- include('../partials/print-foot') %>

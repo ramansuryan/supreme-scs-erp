@@ -1,0 +1,194 @@
+<%- include('../partials/header') %>
+<%
+  const exportQuery = `tab=${encodeURIComponent(tab === 'entry' ? 'pending' : tab)}&branch=${encodeURIComponent(filters.branch)}&from=${encodeURIComponent(filters.from)}&to=${encodeURIComponent(filters.to)}&as_on=${encodeURIComponent(filters.asOn)}&arrival_for=${encodeURIComponent(filters.arrivalFor)}&reg=${encodeURIComponent(filters.reg)}&q=${encodeURIComponent(filters.q)}`;
+  const arrivalDetails = details ? details.details : {};
+  const categories = [
+    { key: 'assets', title: 'Assets', prefix: 'asset' },
+    { key: 'duty', title: 'Duty', prefix: 'duty' },
+    { key: 'seal', title: 'Seal Detail', prefix: 'seal' },
+  ];
+%>
+<div class="legacy-module-screen legacy-vehicle-arrival">
+  <div class="legacy-module-titlebar"><strong>1. VEHICLE ARRIVAL</strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-arrival-shortcuts"><a href="/arrival/vehicle-arrival?tab=pending" aria-label="Pending vehicles"><i class="bi bi-geo-alt-fill"></i></a><a href="/arrival/vehicle-arrival?tab=search" aria-label="Search arrivals"><i class="bi bi-search"></i></a></div>
+  <div class="legacy-module-tabs">
+    <a href="/arrival/vehicle-arrival?tab=search" class="<%= tab === 'search' ? 'active' : '' %>">Search</a>
+    <a href="/arrival/vehicle-arrival?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>">Pending Vehicles</a>
+    <a href="/arrival/vehicle-arrival?tab=entry" class="<%= tab === 'entry' ? 'active' : '' %>">Entry</a>
+  </div>
+  <div class="legacy-module-content legacy-vehicle-content">
+    <% if (tab === 'search') { %>
+      <form method="get" action="/arrival/vehicle-arrival" class="legacy-vehicle-search-filter">
+        <input type="hidden" name="tab" value="search">
+        <label>From Date<input type="date" name="from" value="<%= filters.from %>"></label>
+        <label>To Date<input type="date" name="to" value="<%= filters.to %>"></label>
+        <% if (branches.length) { %>
+          <label>Branch / Border<select name="branch"><option value="all" <%= filters.branch === 'all' ? 'selected' : '' %>>ALL</option>
+            <% branches.forEach(b => { %><option value="<%= b.id %>" <%= filters.branch === String(b.id) ? 'selected' : '' %>><%= b.name %></option><% }) %>
+          </select></label>
+        <% } %>
+        <button class="legacy-blue-button" type="submit">SHOW DETAIL</button>
+      </form>
+      <div class="legacy-vehicle-register" data-legacy-register>
+        <div class="legacy-vehicle-toolbar">
+          <a class="legacy-blue-button" href="/arrival/vehicle-arrival/export?<%= exportQuery %>">Export to Excel</a>
+          <label class="legacy-vehicle-search">Search <input data-legacy-search placeholder="search..."></label>
+          <button type="button" class="legacy-blue-button" data-legacy-search-button><i class="bi bi-search"></i> SEARCH</button>
+        </div>
+        <div class="legacy-table-scroll legacy-vehicle-table-scroll">
+          <table class="legacy-data-table legacy-vehicle-table">
+            <thead><tr><th>S #</th><th>Transaction #</th><th>Reg #</th><th>At</th><th>For</th><th>Branch / Border</th><th>Arrival Date</th><th>Arrival Time</th><th>Departure Date</th><th>Departure Time</th><th>LHC No.</th><th>Manifest #</th><th>Queue #</th><th></th></tr></thead>
+            <tbody>
+              <% rows.forEach((v, i) => { %>
+                <tr data-legacy-row>
+                  <td><%= i + 1 %></td><td><a href="/arrival/vehicle-arrival?tab=search&amp;arrival_id=<%= v.id %>&amp;from=<%= filters.from %>&amp;to=<%= filters.to %>"><%= v.arrival_no %></a></td>
+                  <td><%= v.vehicle_no || '' %></td><td><%= v.arrival_at %></td><td><%= v.arrival_for %></td>
+                  <td><%= v.branch_name %></td><td><%= h.fmtDate(v.arrived_at) %></td><td><%= v.arrived_at.slice(11, 16) %></td>
+                  <td><%= v.departed_at ? h.fmtDate(v.departed_at) : '' %></td><td><%= v.departed_at ? v.departed_at.slice(11, 16) : '' %></td>
+                  <td><%= v.lhc_no || '' %></td><td><%= v.manifest_no %></td><td><%= v.queue_no || '' %></td>
+                  <td><% if (!v.departed_at) { %><form method="post" action="/arrival/vehicle-arrival/<%= v.id %>/departure" class="legacy-vehicle-depart-form">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="date" name="departure_date" value="<%= today %>" required>
+                    <input type="time" name="departure_time" value="<%= now %>" required><button class="legacy-table-action" type="submit">Departure</button>
+                  </form><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+          <div class="legacy-register-empty" data-legacy-empty <%= rows.length ? 'hidden' : '' %>>No vehicle arrival records match these filters.</div>
+        </div>
+        <div class="legacy-vehicle-pager">
+          <button type="button" data-legacy-prev aria-label="First / previous page">|‹</button><button type="button" data-legacy-prev aria-label="Previous page">‹</button>
+          <span data-legacy-page>1</span><button type="button" data-legacy-next aria-label="Next page">›</button><button type="button" data-legacy-next aria-label="Last / next page">›|</button>
+          <label><select data-legacy-page-size><option>10</option><option>25</option><option>50</option><option>100</option></select> items per page</label>
+          <span data-legacy-count></span>
+        </div>
+      </div>
+      <% if (details) { %>
+        <div class="legacy-vehicle-detail">
+          <div class="legacy-arrival-heading">Transaction <%= details.arrival_no %> — <%= details.manifest_no %></div>
+          <div class="legacy-vehicle-summary">
+            <span><b>Reg #:</b> <%= details.vehicle_no || '' %></span><span><b>Arrival For:</b> <%= details.arrival_for %></span>
+            <span><b>Arrival At:</b> <%= details.arrival_at %></span><span><b>Queue #:</b> <%= details.queue_no || '' %></span>
+            <span><b>Driver:</b> <%= details.new_driver || details.driver_name || '' %></span><span><b>Branch:</b> <%= details.branch_name %></span>
+          </div>
+          <% categories.forEach(category => { %>
+            <h4 class="legacy-vehicle-detail-title"><%= category.title %></h4>
+            <div class="legacy-table-scroll"><table class="legacy-data-table legacy-vehicle-detail-table"><thead><tr><th>Item</th><th>Serial #</th><th>Issue Remarks</th><th>Received</th><th>Remarks</th></tr></thead>
+              <tbody><% (arrivalDetails[category.key] || []).forEach(row => { %><tr><td><%= row.item %></td><td><%= row.serial %></td><td><%= row.issue %></td><td><%= row.received ? 'Yes' : 'No' %></td><td><%= row.remarks %></td></tr><% }) %>
+                <% if (!(arrivalDetails[category.key] || []).length) { %><tr><td colspan="5" class="legacy-empty">No details recorded.</td></tr><% } %>
+              </tbody></table></div>
+          <% }) %>
+        </div>
+      <% } %>
+    <% } else if (tab === 'pending') { %>
+      <form method="get" action="/arrival/vehicle-arrival" class="legacy-vehicle-pending-filter">
+        <input type="hidden" name="tab" value="pending">
+        <div class="legacy-vehicle-filter-field"><label>Branch / Border<b class="required-star">*</b></label>
+          <% if (branches.length) { %><span class="legacy-inline-field">
+            <select name="branch" data-va-branch data-current-branch="<%= workingBranch.id %>"><option value="all" <%= filters.branch === 'all' ? 'selected' : '' %>>ALL</option>
+              <% branches.forEach(b => { %><option value="<%= b.id %>" <%= filters.branch === String(b.id) ? 'selected' : '' %>><%= b.name %></option><% }) %>
+            </select><label class="legacy-vehicle-all"><input type="checkbox" name="branch_all" value="1" data-va-branch-all <%= filters.branch === 'all' ? 'checked' : '' %>> ALL</label>
+          </span><% } else { %><input value="<%= workingBranch.name %>" readonly><% } %>
+        </div>
+        <label>Reg #<input name="reg" value="<%= filters.reg %>" maxlength="50"></label>
+        <label>As On Date<input type="date" name="as_on" value="<%= filters.asOn %>"></label>
+        <label>Arrival For<select name="arrival_for"><option value="UNLOADING" <%= filters.arrivalFor === 'UNLOADING' ? 'selected' : '' %>>UNLOADING</option><option value="LOADING" <%= filters.arrivalFor === 'LOADING' ? 'selected' : '' %>>LOADING</option></select></label>
+        <button class="legacy-blue-button" type="submit">SHOW PENDING VEHICLES</button>
+      </form>
+      <div class="legacy-vehicle-register" data-legacy-register>
+        <div class="legacy-vehicle-toolbar"><a class="legacy-blue-button" href="/arrival/vehicle-arrival/export?<%= exportQuery %>">Export to Excel</a>
+          <label class="legacy-vehicle-search">Search <input data-legacy-search placeholder="search..."></label>
+          <button type="button" class="legacy-blue-button" data-legacy-search-button><i class="bi bi-search"></i> SEARCH</button></div>
+        <div class="legacy-table-scroll legacy-vehicle-table-scroll">
+          <table class="legacy-data-table legacy-vehicle-pending-table">
+            <thead><tr><th>S #</th><th>Reg #</th><th>LHC #</th><th>Manifest #</th><th>Manifest Date</th><th>Manifest Type</th><th>Despatch From</th><th>Despatch To</th><th>TravelDays</th><th>Job #</th><th>Container #</th><th></th></tr></thead>
+            <tbody>
+              <% rows.forEach((m, i) => { %><tr data-legacy-row>
+                <td><%= i + 1 %></td><td><%= m.vehicle_no || '' %></td><td><%= m.lhc_no || '' %></td>
+                <td><a href="/manifest/<%= m.manifest_id %>"><%= m.manifest_no %></a></td><td><%= h.fmtDate(m.manifest_date) %></td>
+                <td><%= m.manifest_type %></td><td><%= m.from_name %></td><td><%= m.to_name %></td><td><%= m.travel_days %></td>
+                <td><%= m.job_no %></td><td><%= m.container_no %></td>
+                <td><a class="legacy-blue-button" href="/arrival/vehicle-arrival?tab=entry&amp;manifest_id=<%= m.manifest_id %>&amp;arrival_for=<%= filters.arrivalFor %>&amp;as_on=<%= filters.asOn %>">Entry</a></td>
+              </tr><% }) %>
+            </tbody>
+          </table>
+          <div class="legacy-register-empty" data-legacy-empty <%= rows.length ? 'hidden' : '' %>>No pending vehicles match these filters.</div>
+        </div>
+        <div class="legacy-vehicle-pager">
+          <button type="button" data-legacy-prev aria-label="First / previous page">|‹</button><button type="button" data-legacy-prev aria-label="Previous page">‹</button>
+          <span data-legacy-page>1</span><button type="button" data-legacy-next aria-label="Next page">›</button><button type="button" data-legacy-next aria-label="Last / next page">›|</button>
+          <label><select data-legacy-page-size><option>10</option><option>25</option><option>50</option><option>100</option></select> items per page</label>
+          <span data-legacy-count></span>
+        </div>
+      </div>
+    <% } else { %>
+      <% if (!selected) { %>
+        <div class="legacy-arrival-heading">Select a pending vehicle for this branch.</div>
+        <form method="get" action="/arrival/vehicle-arrival" class="legacy-vehicle-entry-picker">
+          <input type="hidden" name="tab" value="entry">
+          <label>Arrival For<select name="arrival_for"><option value="UNLOADING" <%= filters.arrivalFor === 'UNLOADING' ? 'selected' : '' %>>UNLOADING</option><option value="LOADING" <%= filters.arrivalFor === 'LOADING' ? 'selected' : '' %>>LOADING</option></select></label>
+          <label>Manifest #<select name="manifest_id" required><option value="">Select</option>
+            <% pending.forEach(m => { %><option value="<%= m.manifest_id %>"><%= m.manifest_no %> — <%= m.vehicle_no || '' %> — <%= m.from_name %> to <%= m.to_name %></option><% }) %>
+          </select></label>
+          <input type="hidden" name="as_on" value="<%= filters.asOn %>">
+          <button class="legacy-blue-button" type="submit">Open Entry</button>
+          <% if (!pending.length) { %><span class="text-muted">No pending vehicles for this branch and arrival type.</span><% } %>
+        </form>
+      <% } else { %>
+        <form method="post" action="/arrival/vehicle-arrival/<%= selected.manifest_id %>" class="legacy-vehicle-entry-form" id="vehicleArrivalEntryForm" data-confirm="Save this vehicle arrival record? GR stock will be handled through Inscan/Goods Arrival.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="legacy-vehicle-entry-fields">
+            <label>Arrival Date &amp; Time<b class="required-star">*</b><span class="legacy-inline-field"><input type="date" name="arrival_date" value="<%= today %>" required><input type="time" name="arrival_time" value="<%= now %>" required></span></label>
+            <label>Arrival For<b class="required-star">*</b><select name="arrival_for" required><option value="UNLOADING" <%= filters.arrivalFor === 'UNLOADING' ? 'selected' : '' %>>UNLOADING</option><option value="LOADING" <%= filters.arrivalFor === 'LOADING' ? 'selected' : '' %>>LOADING</option></select></label>
+            <label>Arrival At<b class="required-star">*</b><select name="arrival_at" required><option value="BRANCH / HUB">BRANCH / HUB</option><option value="BORDER">BORDER</option></select></label>
+            <label>Branch<b class="required-star">*</b><input value="<%= selected.to_name %>" readonly><input type="hidden" name="branch_id" value="<%= selected.to_branch_id %>"></label>
+          </div>
+          <div class="legacy-vehicle-manifest-fields">
+            <label>Reg #<b class="required-star">*</b><input value="<%= selected.vehicle_no || '' %>" readonly></label>
+            <label>LHC #<input value="<%= selected.lhc_no || '' %>" readonly></label>
+            <label>Manifest #<b class="required-star">*</b><input value="<%= selected.manifest_no %>" readonly></label>
+            <label>Manifest Date<input value="<%= h.fmtDate(selected.manifest_date) %>" readonly></label>
+            <label>Manifest Type<input value="<%= selected.metadata.manifest_type || '' %>" readonly></label>
+            <label>Que #<input name="queue_no" maxlength="50"></label>
+            <label class="vehicle-driver-field">Driver<input value="<%= selected.driver_name || '' %>" readonly></label>
+            <label class="vehicle-new-driver-field">New Driver<input name="new_driver" maxlength="120"></label>
+          </div>
+          <div class="legacy-vehicle-detail-tabs" role="tablist">
+            <% categories.forEach((category, i) => { %><button type="button" data-va-tab="<%= category.key %>" class="<%= i === 0 ? 'active' : '' %>"><%= category.title %></button><% }) %>
+          </div>
+          <% categories.forEach((category, i) => { %>
+            <section class="legacy-vehicle-detail-panel" data-va-panel="<%= category.key %>" <%= i === 0 ? '' : 'hidden' %>>
+              <div class="legacy-vehicle-toolbar">
+                <a class="legacy-blue-button" href="/arrival/vehicle-arrival/export?tab=entry&amp;manifest_id=<%= selected.manifest_id %>&amp;category=<%= category.key %>">Export to Excel</a>
+                <button class="legacy-blue-button" type="button" data-va-add="<%= category.key %>">Add Row</button>
+                <label class="legacy-vehicle-search">Search <input data-va-search="<%= category.key %>" placeholder="search..."></label>
+                <button type="button" class="legacy-blue-button" data-va-search-button="<%= category.key %>"><i class="bi bi-search"></i> SEARCH</button>
+              </div>
+              <div class="legacy-table-scroll legacy-vehicle-detail-scroll">
+                <table class="legacy-data-table legacy-vehicle-detail-table" data-va-table="<%= category.key %>">
+                  <thead><tr><th>S#</th><th>Item</th><th>Serial #</th><th>Issue Remarks</th><th>Received</th><th>Remarks</th><th></th></tr></thead>
+                  <tbody data-va-rows="<%= category.key %>">
+                    <tr data-va-row><td>1</td><td><input name="<%= category.prefix %>_item" maxlength="120"></td><td><input name="<%= category.prefix %>_serial" maxlength="120"></td>
+                      <td><input name="<%= category.prefix %>_issue" maxlength="300"></td><td><select name="<%= category.prefix %>_received"><option>NO</option><option>YES</option></select></td>
+                      <td><input name="<%= category.prefix %>_remarks" maxlength="300"></td><td><button type="button" class="legacy-table-action" data-va-remove>Remove</button></td></tr>
+                  </tbody>
+                  <template data-va-template="<%= category.key %>"><tr data-va-row><td></td><td><input name="<%= category.prefix %>_item" maxlength="120"></td><td><input name="<%= category.prefix %>_serial" maxlength="120"></td>
+                    <td><input name="<%= category.prefix %>_issue" maxlength="300"></td><td><select name="<%= category.prefix %>_received"><option>NO</option><option>YES</option></select></td>
+                    <td><input name="<%= category.prefix %>_remarks" maxlength="300"></td><td><button type="button" class="legacy-table-action" data-va-remove>Remove</button></td></tr></template>
+                </table>
+              </div>
+              <div class="legacy-vehicle-detail-pager"><span data-va-count="<%= category.key %>">1 item</span></div>
+            </section>
+          <% }) %>
+          <div class="legacy-vehicle-entry-actions"><button type="submit" class="legacy-blue-button">Save</button><a class="legacy-blue-button" href="/arrival/vehicle-arrival?tab=pending">Cancel</a></div>
+        </form>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/footer') %>

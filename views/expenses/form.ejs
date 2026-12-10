@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>New expense / bill — <%= workingBranch.name %></h1><a class="btn btn-sm btn-outline-secondary" href="/expenses">Back</a></div>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<% if (typeof note !== 'undefined' && note) { %><div class="alert alert-info"><%= note %></div><% } %>
+<form method="post" action="/expenses/new?_csrf=<%= csrf %>" enctype="multipart/form-data" id="expForm"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="row g-3"><div class="col-xl-8">
+<div class="card mb-3"><div class="card-header">Expense</div><div class="card-body row g-3">
+<div class="col-md-4"><label class="form-label req">Date</label><input type="date" class="form-control form-control-sm" name="exp_date" value="<%= e.exp_date %>"></div>
+<div class="col-md-8"><label class="form-label req">Expense head</label><select class="form-select form-select-sm" name="account_id" required><option value="">—</option><% let lg; heads.forEach(a => { if (a.group_name !== lg) { if (lg) { %></optgroup><% } lg = a.group_name; %><optgroup label="<%= a.group_name %>"><% } %><option value="<%= a.id %>" <%= e.account_id == a.id ? 'selected' : '' %>><%= a.name %></option><% }) %></optgroup></select></div>
+<div class="col-md-4"><label class="form-label req">Amount before GST ₹</label><input type="number" min="0" step="any" class="form-control form-control-sm" name="amount" value="<%= e.amount || '' %>" required></div>
+<div class="col-md-8"><label class="form-label">Party (vendor master — needed for TDS or credit bills)</label><select class="form-select form-select-sm" name="vendor_id"><option value="">— none (petty payment) —</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= e.vendor_id == v.id ? 'selected' : '' %>><%= v.name %> · <%= v.pan || 'NO PAN' %></option><% }) %></select></div>
+<div class="col-md-6"><label class="form-label">Paid to (if no party)</label><input class="form-control form-control-sm" name="payee" value="<%= e.payee || '' %>"></div>
+<div class="col-md-6"><label class="form-label">Bill / invoice no.</label><input class="form-control form-control-sm" name="bill_no" value="<%= e.bill_no || '' %>"></div>
+<div class="col-12"><label class="form-label">Details</label><input class="form-control form-control-sm" name="description" value="<%= e.description || '' %>"></div>
+</div></div>
+<div class="card mb-3"><div class="card-header">GST on this bill</div><div class="card-body row g-3">
+<div class="col-md-6"><label class="form-label">GST treatment</label><select class="form-select form-select-sm" name="gst_mode">
+<% [['NONE','No GST'],['ITC','GST charged by supplier — claim input credit'],['NO_ITC','GST charged — not claimable (add to cost)'],['RCM','Reverse charge — we pay the GST (e.g. advocate, GTA, unregistered rent)']].forEach(([k,l]) => { %><option value="<%= k %>" <%= e.gst_mode === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-6"><label class="form-label">Supply type</label><select class="form-select form-select-sm" name="gst_type"><option value="INTRA" <%= e.gst_type !== 'INTER' ? 'selected' : '' %>>Within state (CGST + SGST)</option><option value="INTER" <%= e.gst_type === 'INTER' ? 'selected' : '' %>>Other state (IGST)</option></select></div>
+<div class="col-md-4"><label class="form-label">GST amount on bill ₹</label><input type="number" min="0" step="any" class="form-control form-control-sm" name="gst_amount" value="<%= e.gst_amount || '' %>"></div>
+<div class="col-md-4"><label class="form-label">RCM rate</label><select class="form-select form-select-sm" name="gst_rate"><% [0,5,12,18,28].forEach(r => { %><option value="<%= r %>" <%= Number(e.gst_rate) === r ? 'selected' : '' %>><%= r ? r + '%' : '—' %></option><% }) %></select></div>
+<div class="col-md-4"><label class="form-label">Supplier GSTIN</label><input class="form-control form-control-sm" name="supplier_gstin" value="<%= e.supplier_gstin || '' %>"></div>
+</div></div></div>
+<div class="col-xl-4">
+<div class="card mb-3"><div class="card-header">TDS</div><div class="card-body row g-3">
+<div class="col-12"><label class="form-label">TDS head</label><select class="form-select form-select-sm" name="tds_section"><option value="">No TDS</option><% sections.forEach(s => { %><option value="<%= s.code %>" data-rate="<%= s.rate %>" <%= e.tds_section === s.code ? 'selected' : '' %>><%= s.name %> — <%= s.rate %>% (<%= s.old_section %>)</option><% }) %></select></div>
+<div class="col-12"><label class="form-label">TDS amount ₹ (blank = automatic)</label><input type="number" min="0" step="any" class="form-control form-control-sm" name="tds_amount" value="<%= e.tds_amount ?? '' %>" placeholder="automatic"><div class="small text-muted mt-1" id="tdsHint"></div></div>
+</div></div>
+<div class="card mb-3"><div class="card-header">Payment</div><div class="card-body">
+<label class="form-label req">Paid from</label><select class="form-select form-select-sm" name="pay_account_id"><% pays.forEach(a => { %><option value="<%= a.id %>" <%= e.pay_account_id == a.id ? 'selected' : '' %>><%= a.name %></option><% }) %><option value="-1" <%= e.pay_account_id == -1 ? 'selected' : '' %>>Not paid yet — credit the party's ledger</option></select>
+<label class="form-label mt-2">UTR / cheque no. <span class="text-muted small">(if paid by bank — can be added later under UTR updation)</span></label><input class="form-control form-control-sm" name="utr" value="<%= e.utr || '' %>">
+<div class="d-flex justify-content-between mt-3"><span>Net payable to party</span><b id="expNet">₹ 0.00</b></div></div></div>
+<% if (centres.length) { %><div class="card mb-3"><div class="card-header"><i class="bi bi-diagram-3-fill"></i> Cost centre</div><div class="card-body row g-2">
+<div class="col-12"><select class="form-select form-select-sm" name="cc_id"><option value="">— none —</option><% let lc; centres.forEach(c => { if (c.category !== lc) { if (lc) { %></optgroup><% } lc = c.category; %><optgroup label="<%= CATEGORY[c.category] %>"><% } %><option value="<%= c.id %>" <%= Number(e.cc_id) === c.id || (!e.cc_id && c.category === 'WAREHOUSE' && c.branch_id === workingBranch.id && centres.filter(x => x.category === 'WAREHOUSE' && x.branch_id === workingBranch.id).length === 1) ? 'selected' : '' %>><%= c.name %></option><% }) %></optgroup></select></div>
+<div class="col-12"><select class="form-select form-select-sm" name="cc_basis"><option value="NONE">Whole amount to the cost centre</option><option value="SPACE">Warehouse: divide among clients by space</option><option value="SPACE_V">Warehouse: by space — vacant share stays company cost</option><option value="PERCENT">Divide among clients by % (next screen)</option></select></div>
+<div class="col-12"><label class="form-label mb-0 small">For month (the month this cost belongs to)</label><input type="month" class="form-control form-control-sm" name="cc_month" value="<%= e.cc_month || (e.exp_date || '').slice(0, 7) %>"></div>
+<div class="col-12 form-text">Can be changed later from the expense list.</div></div></div><% } %>
+<div class="card mb-3"><div class="card-header"><i class="bi bi-paperclip"></i> Invoice / supporting documents<%= company.expense_docs_required ? ' *' : '' %></div><div class="card-body">
+<input type="file" class="form-control form-control-sm" name="docs" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xls,.docx,.doc,.csv,.txt,.eml" <%= company.expense_docs_required ? 'required' : '' %>>
+<div class="small text-muted mt-1">Bill, invoice, receipt or voucher copy — PDF or photo, up to 10 files of 10 MB. They open from the expense register and ledgers in Excel.</div></div></div>
+<button class="btn btn-primary w-100">Submit for approval</button>
+<p class="small text-muted mt-2">Posted to the books only after approval. Thresholds are applied automatically (contractors ₹30,000 single / ₹1,00,000 a year, professional fees ₹50,000 a year, rent ₹50,000 a month, and so on); without PAN the higher 20% rate applies.</p>
+</div></div></form>
+<%- include('../partials/footer') %>

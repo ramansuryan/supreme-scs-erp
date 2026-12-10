@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS register</h1></div>
+<%- include('_nav') %>
+<form class="card card-body mb-3 py-2 no-print"><div class="row g-2 align-items-end">
+<div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"></div>
+<div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"></div>
+<div class="col-md-3"><label class="form-label">Head</label><select class="form-select form-select-sm" name="section"><option value="">All heads</option><% sections.forEach(s => { %><option value="<%= s.code %>" <%= q.section === s.code ? 'selected' : '' %>><%= s.name %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">Deductee</label><select class="form-select form-select-sm" name="vendor"><option value="">All</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= q.vendor == v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select></div>
+<div class="col-md-1"><label class="form-label">Show</label><select class="form-select form-select-sm" name="status"><option value="">All</option><option value="pending" <%= q.status === 'pending' ? 'selected' : '' %>>Not deposited</option><option value="nil" <%= q.status === 'nil' ? 'selected' : '' %>>No deduction</option></select></div>
+<div class="col-md-2 d-flex gap-1"><button class="btn btn-sm btn-secondary w-100">Show</button><a class="btn btn-sm btn-outline-success" href="?<%= new URLSearchParams({ ...q, from, to, format: 'csv' }).toString() %>">CSV</a></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Date</th><th>Head</th><th>Code</th><th>Deductee</th><th>PAN</th><th class="num">Amount</th><th class="num">Rate</th><th class="num">TDS</th><th>Reason</th><th>Challan</th><th>Source</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td class="text-nowrap"><%= h.fmtDate(r.tx_date) %></td><td><%= r.section_name %><div class="small text-muted"><%= r.old_section %> → <%= r.new_section %></div></td><td><%= r.pay_code %></td><td><%= r.deductee_name %></td>
+<td class="<%= r.pan ? '' : 'text-danger' %>"><%= r.pan || 'NO PAN' %></td><td class="num"><%= h.money(r.base_amount) %></td><td class="num"><%= r.rate %>%</td><td class="num fw-semibold"><%= h.money(r.tds_amount) %></td>
+<td class="small"><%= r.reason ? (REASON[r.reason] || [r.reason, r.reason])[1] : '' %></td><td class="small"><%= r.challan_date ? h.fmtDate(r.challan_date) + ' · ' + r.challan_serial : (r.tds_amount > 0 ? 'Pending' : '—') %></td>
+<td class="small"><a href="<%= SRC_LINK[r.source](r.source_id) %>"><%= r.source === 'LHC' ? 'Lorry hire' : 'Expense' %></a></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="11" class="text-muted text-center py-4">No entries.</td></tr><% } else { %>
+<tr class="fw-bold"><td colspan="5">Total (<%= rows.length %>)</td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.base_amount,0)) %></td><td></td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.tds_amount,0)) %></td><td colspan="3"></td></tr><% } %>
+</tbody></table></div></div>
+<%- include('../partials/footer') %>

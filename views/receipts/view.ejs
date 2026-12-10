@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Money receipt <%= m.mr_no %> <%- m.cancelled ? '<span class="badge text-bg-dark">Cancelled</span>' : '' %><%- include('../partials/history', { ref: m.mr_no }) %></h1>
+<div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/receipts/<%= m.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a>
+<% if (can('mr_cancel') && !m.cancelled) { %><form method="post" action="/receipts/<%= m.id %>/cancel" data-confirm="Cancel this receipt? Bill balances will be restored."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel</button></form><% } %></div></div>
+<div class="card mb-3"><div class="card-body row g-3 small">
+<div class="col-md-3"><div class="text-muted">Customer</div><b><%= m.customer_name %></b></div><div class="col-md-3"><div class="text-muted">Date</div><b><%= h.fmtDate(m.mr_date) %></b></div>
+<div class="col-md-3"><div class="text-muted">Mode / ref</div><%= m.mode %> <%= m.ref_no || '' %> <%= m.bank || '' %></div><div class="col-md-3"><div class="text-muted">Received by</div><%= m.created_by_name %> · <%= m.branch_name %></div>
+<div class="col-md-3"><div class="text-muted">Amount</div><b>₹ <%= h.money(m.amount) %></b></div><div class="col-md-3"><div class="text-muted">TDS / deduction</div><%= h.money(m.tds_amount) %> / <%= h.money(m.deduction) %></div>
+<div class="col-md-3"><div class="text-muted">On account (unadjusted)</div><%= h.money(m.unallocated) %></div><div class="col-md-3"><div class="text-muted">Remarks</div><%= m.remarks || '' %></div></div></div>
+<div class="card"><div class="card-header">Adjusted against</div><table class="table table-sm mb-0"><thead><tr><th>Bill</th><th>Date</th><th class="num">Bill total</th><th class="num">Adjusted</th></tr></thead><tbody>
+<% m.allocs.forEach(a => { %><tr><td><a href="/billing/<%= a.bill_id %>"><%= a.bill_no %></a></td><td><%= h.fmtDate(a.bill_date) %></td><td class="num"><%= h.money(a.total) %></td><td class="num"><%= h.money(a.amount) %></td></tr><% }) %>
+<% if (!m.allocs.length) { %><tr><td colspan="4" class="text-muted">Not adjusted against any bill.</td></tr><% } %></tbody></table></div>
+<%- include('../partials/footer') %>

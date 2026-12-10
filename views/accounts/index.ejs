@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Accounts <span class="text-muted fs-6">FY <%= fy %></span></h1>
+<div class="d-flex gap-2 flex-wrap"><% [['PAYMENT','Payment'],['RECEIPT','Receipt'],['JOURNAL','Journal'],['CONTRA','Contra']].forEach(([k,l]) => { %><a class="btn btn-sm btn-outline-primary" href="/accounts/vouchers/new?type=<%= k %>">+ <%= l %></a><% }) %></div></div>
+<div class="row g-3 mb-3">
+<% [['Cash in hand', s.cash, '/accounts/books'], ['Bank balance', s.bank, '/accounts/books'], ['Receivable from customers', s.debtors, '/reports/outstanding'], ['Payable to vendors', s.creditors, '/accounts/ledgers' ],
+    ['GST payable (net)', s.gst, '/gst/gstr3b'], ['TDS payable', s.tds, '/tds'], ['Income this FY', s.income, '/accounts/pl'], ['Profit this FY', s.profit, '/accounts/pl']].forEach(([l, v, href]) => { %>
+  <div class="col-6 col-md-3"><a class="text-decoration-none text-reset" href="<%= href %>"><div class="card stat h-100"><div class="l"><%= l %></div><div class="v <%= v < 0 ? 'text-danger' : '' %>">₹ <%= h.money(v) %></div></div></a></div>
+<% }) %>
+</div>
+<% if (s.pendingExp.n) { %><div class="alert alert-warning"><b><%= s.pendingExp.n %> expenses</b> (₹ <%= h.money(s.pendingExp.amt) %>) are waiting for approval. <a href="/expenses?status=PENDING">Review them</a></div><% } %>
+<div class="row g-3">
+<div class="col-lg-4"><div class="card mb-3"><div class="card-header">Books & reports</div><div class="list-group list-group-flush">
+  <% [['/accounts/vouchers','Day book (all vouchers)'],['/accounts/books','Cash & bank books'],['/accounts/ledgers','Chart of accounts & ledgers'],['/accounts/trial-balance','Trial balance'],['/accounts/pl','Profit & loss'],['/accounts/pl?view=branches','Branch-wise profit & loss'],['/accounts/balance-sheet','Balance sheet'],['/gst','GST returns: GSTR-1, GSTR-3B, state-wise'],['/tds','TDS: register, head-wise, Form 140, challans'],['/expenses','Expenses & petty cash']].forEach(([u,l]) => { %><a class="list-group-item list-group-item-action" href="<%= u %>"><%= l %></a><% }) %>
+</div></div>
+<div class="card"><div class="card-header">Cash & bank</div><table class="table table-sm mb-0"><% cash.forEach(a => { %><tr><td><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a></td><td class="num <%= a.bal < 0 ? 'text-danger' : '' %>"><%= h.money(a.bal) %></td></tr><% }) %></table></div></div>
+<div class="col-lg-8"><div class="card"><div class="card-header">Latest vouchers</div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Date</th><th>Voucher</th><th>Type</th><th>Narration</th><th class="num">Amount</th></tr></thead><tbody>
+<% recent.forEach(v => { %><tr class="<%= v.cancelled ? 'text-decoration-line-through text-muted' : '' %>"><td><%= h.fmtDate(v.vdate) %></td><td><a href="/accounts/vouchers/<%= v.id %>"><%= v.voucher_no %></a></td><td><%= v.vtype %></td><td><%= v.narration || '' %></td><td class="num"><%= h.money(v.amount) %></td></tr><% }) %>
+<% if (!recent.length) { %><tr><td colspan="5" class="text-muted text-center py-3">No vouchers yet.</td></tr><% } %></tbody></table></div></div></div>
+</div>
+<%- include('../partials/footer') %>

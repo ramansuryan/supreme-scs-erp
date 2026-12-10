@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>GST <span class="text-muted fs-6"><%= h.fmtDate(from) %> to <%= h.fmtDate(to) %></span></h1>
+<div class="d-flex gap-2 no-print"><form class="d-flex gap-1"><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"><button class="btn btn-sm btn-outline-secondary">Show</button></form>
+<a class="btn btn-sm btn-outline-success" href="?from=<%= from %>&to=<%= to %>&format=csv">GSTR-1 B2B CSV</a></div></div>
+<div class="row g-3 mb-3">
+<% [['Output CGST', out.cgst], ['Output SGST', out.sgst], ['Output IGST', out.igst], ['Less input GST (expenses)', input], ['Net GST payable', net]].forEach(([l, v], i) => { %>
+<div class="col"><div class="card stat h-100"><div class="l"><%= l %></div><div class="v <%= i === 4 ? 'text-danger' : '' %>">₹ <%= h.money(v) %></div></div></div><% }) %></div>
+<div class="card mb-3"><div class="card-header">B2B: invoices to registered customers (GSTR-1 table 4)</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>GSTIN</th><th>Customer</th><th>Invoice</th><th>Date</th><th>Place of supply</th><th>RCM</th><th class="num">Rate</th><th class="num">Taxable</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead><tbody>
+<% b2b.forEach(r => { %><tr><td><%= r.gstin %></td><td><%= r.name %></td><td><a href="/billing/<%= r.id %>"><%= r.bill_no %></a></td><td><%= h.fmtDate(r.bill_date) %></td><td><%= r.pos %></td><td><%= r.rcm %></td><td class="num"><%= r.gst_rate %>%</td><td class="num"><%= h.money(r.taxable) %></td><td class="num"><%= h.money(r.igst) %></td><td class="num"><%= h.money(r.cgst) %></td><td class="num"><%= h.money(r.sgst) %></td></tr><% }) %>
+<% if (!b2b.length) { %><tr><td colspan="11" class="text-muted text-center py-3">No B2B invoices in this period.</td></tr><% } else { %>
+<tr class="fw-bold"><td colspan="7">Total</td><td class="num"><%= h.money(tb2b.taxable) %></td><td class="num"><%= h.money(tb2b.igst) %></td><td class="num"><%= h.money(tb2b.cgst) %></td><td class="num"><%= h.money(tb2b.sgst) %></td></tr><% } %>
+</tbody></table></div></div>
+<div class="card mb-3"><div class="card-header">B2C: bills to unregistered customers, and cash GRs (Paid / To-pay)</div><table class="table table-sm mb-0">
+<thead><tr><th>Source</th><th class="num">Rate</th><th>GST by</th><th class="num">Documents</th><th class="num">Taxable</th><th class="num">GST charged</th></tr></thead><tbody>
+<% b2cBills.forEach(r => { %><tr><td>Bill <%= r.bill_no %> — <%= r.name %></td><td class="num"><%= r.gst_rate %>%</td><td><%= r.gst_paid_by %></td><td class="num">1</td><td class="num"><%= h.money(r.taxable) %></td><td class="num"><%= h.money(r.gst) %></td></tr><% }) %>
+<% cashGR.forEach(r => { %><tr><td>Cash GRs</td><td class="num"><%= r.gst_rate %>%</td><td><%= r.gst_paid_by %></td><td class="num"><%= r.n %></td><td class="num"><%= h.money(r.taxable) %></td><td class="num"><%= h.money(r.gst) %></td></tr><% }) %>
+<% if (!b2cBills.length && !cashGR.length) { %><tr><td colspan="6" class="text-muted text-center py-3">None in this period.</td></tr><% } %></tbody></table></div>
+<p class="small text-muted">Where GST is payable by the consignor/consignee under reverse charge (RCM = Y), no tax is charged on the invoice; the recipient pays it. Check the figures with your CA before filing. Company GSTIN: <%= company.gstin || 'not set — add it in Company Settings' %>.</p>
+<%- include('../partials/footer') %>

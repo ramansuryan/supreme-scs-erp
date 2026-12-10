@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Chart of accounts</h1><div class="d-flex gap-2">
+<form class="d-flex gap-1" method="get"><input class="form-control form-control-sm" name="q" value="<%= q %>" placeholder="Search ledger">
+<select class="form-select form-select-sm" name="group"><option value="">All groups</option><% groups.forEach(x => { %><option value="<%= x.id %>" <%= g === x.id ? 'selected' : '' %>><%= x.name %></option><% }) %></select><button class="btn btn-sm btn-outline-secondary">Filter</button></form>
+<a class="btn btn-sm btn-primary" href="/accounts/ledgers/new"><i class="bi bi-plus"></i> New ledger</a></div></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Code</th><th>Ledger</th><th>Group</th><th>Type</th><th class="num">Opening</th><th class="num">Balance today</th><th></th></tr></thead><tbody>
+<% let lastG = null; rows.forEach(a => { if (a.group_name !== lastG) { lastG = a.group_name; %><tr class="table-light"><td colspan="7" class="fw-semibold"><%= a.group_name %></td></tr><% } %>
+<tr class="<%= a.active ? '' : 'text-muted' %>"><td><%= a.code || '' %></td><td><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a><%= a.system_key ? ' ·' : '' %></td><td><%= a.group_name %></td><td><%= a.kind %></td>
+<td class="num"><%= acc_drcr(a.opening) %></td><td class="num fw-semibold"><%= acc_drcr(a.bal) %></td><td><a class="small" href="/accounts/ledgers/<%= a.id %>/edit">Edit</a></td></tr><% }) %>
+</tbody></table></div></div>
+<p class="small text-muted mt-2">Customer, vendor and branch cash ledgers are created automatically. Ledgers marked · are used by automatic postings and cannot be moved to another group.</p>
+<%- include('../partials/footer') %>

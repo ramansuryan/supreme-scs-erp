@@ -1,0 +1,2 @@
+<ul class="nav nav-tabs mb-3 no-print">
+<% [['/gst','Returns calendar'],['/gst/gstr1','GSTR-1'],['/gst/2b','GSTR-2B reconciliation'],['/gst/gstr3b','GSTR-3B & knock-off'],['/gst/state-wise','State-wise']].forEach(([u,l]) => { %><li class="nav-item"><a class="nav-link <%= path === u ? 'active' : '' %>" href="<%= u %><%= typeof gstin !== 'undefined' && u !== '/gst' && u !== '/gst/state-wise' ? '?gstin=' + encodeURIComponent(gstin) + '&period=' + period : '' %>"><%= l %></a></li><% }) %></ul>

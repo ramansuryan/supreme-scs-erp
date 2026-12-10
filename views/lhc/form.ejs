@@ -1,0 +1,143 @@
+<%- include('../partials/header') %>
+<%
+  const details = l.details || {};
+  const vehicle = vehicles.find(v => v.id == l.vehicle_id) || {};
+  const driver = drivers.find(d => d.id == l.driver_id) || {};
+  const vendor = vendors.find(v => v.id == l.vendor_id) || {};
+%>
+<div class="legacy-module-screen">
+  <div class="legacy-module-titlebar"><strong>THC - TRUCK HIRE CONTRACT</strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-module-tabs"><a href="/lhc">Search</a><a href="/lhc/pending">Pending Manifest</a><a href="/lhc/new" class="active">Entry</a><a href="/lhc?status=CANCELLED">Cancelled List</a></div>
+  <div class="legacy-module-content legacy-lhc-content">
+    <% if (error) { %><div class="alert alert-danger py-1 px-2"><%= error %></div><% } %>
+    <% if (m) { %><div class="legacy-lhc-manifest-note">For manifest <b><%= m.manifest_no %></b> · <%= m.from_branch_id === m.to_branch_id ? '' : 'vehicle route linked' %></div><% } %>
+    <form method="post" action="/lhc/new" id="lhcForm">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="legacy-lhc-form">
+        <label>Branch <b class="required-star">*</b><select name="from_branch_id" required><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= l.from_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></label>
+        <label>Date <b class="required-star">*</b><span class="legacy-date-time"><input type="date" name="lhc_date" value="<%= l.lhc_date %>" required><input type="time" name="lhc_time" value="<%= details.lhc_time || l.lhc_time || '' %>" required></span></label>
+        <label>LHC # <b class="required-star">*</b><span class="legacy-inline-field"><input value="Generated on save" readonly><span><input type="checkbox" checked disabled> Auto</span></span></label>
+        <label>Bid ID<input value="<%= m ? m.id : 0 %>" readonly></label>
+        <label>Reg # <b class="required-star">*</b><span><select name="vehicle_id" id="lhcVehicle" required>
+          <option value="">Select vehicle</option><% vehicles.forEach(v => { %><option value="<%= v.id %>" data-number="<%= v.number %>" data-type="<%= v.type || '' %>" data-ownership="<%= v.ownership %>" data-capacity="<%= v.capacity_kg || '' %>" data-fitness="<%= v.fitness_expiry || '' %>" data-insurance="<%= v.insurance_expiry || '' %>" data-vendor="<%= v.vendor_id || '' %>" <%= l.vehicle_id == v.id ? 'selected' : '' %>><%= v.number %></option><% }) %>
+        </select><input type="hidden" name="registration_no" id="lhcRegistrationNo" value="<%= details.registration_no || vehicle.number || '' %>"></span></label>
+        <label>Reg Date<input type="date" name="registration_date" value="<%= details.registration_date || '' %>"></label>
+        <label>Manifest<select name="manifest_id" id="lhcManifest"><option value="">Standalone LHC</option><% availableManifests.forEach(x => { %><option value="<%= x.id %>" data-vehicle="<%= x.vehicle_no || '' %>" data-from="<%= x.from_branch_id %>" data-to="<%= x.to_branch_id %>" <%= l.manifest_id == x.id ? 'selected' : '' %>><%= x.manifest_no %> · <%= x.from_name %> → <%= x.to_name %></option><% }) %></select></label>
+        <label>Mode Type<input id="lhcModeType" value="<%= vehicle.type || '' %>" readonly></label>
+        <label>Vendor Name <b class="required-star">*</b><select name="vendor_id" id="lhcVendor" required><option value="">Select vendor</option>
+          <% vendors.forEach(v => { %><option value="<%= v.id %>" data-tds="<%= v.auto.rate %>" data-name="<%= v.name %>" data-code="<%= v.code %>" data-pan="<%= v.pan || '' %>" data-phone="<%= v.phone || '' %>" data-address="<%= v.address || '' %>" data-bank-ac="<%= v.bank_ac || '' %>" <%= l.vendor_id == v.id ? 'selected' : '' %>><%= v.name %> (<%= v.code %>)</option><% }) %>
+        </select></label>
+        <label>To Station<select name="to_branch_id"><option value="">Select</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= l.to_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></label>
+        <label>Vehicle Type<select name="vehicle_type" id="lhcVehicleType"><option value="">Select type</option><% ['OWN','ATTACHED','MARKET'].forEach(x => { %><option value="<%= x %>" <%= (details.vehicle_type || vehicle.ownership) === x ? 'selected' : '' %>><%= x %></option><% }) %></select></label>
+        <label>Capacity<input id="lhcCapacity" value="<%= vehicle.capacity_kg || '' %>" readonly></label>
+        <label>Engine #<input name="engine_no" value="<%= details.engine_no || '' %>"></label>
+        <label>Chasis #<input name="chassis_no" value="<%= details.chassis_no || '' %>"></label>
+        <label>Fitness Expiry Date<input type="date" name="fitness_expiry" value="<%= details.fitness_expiry || vehicle.fitness_expiry || '' %>"></label>
+        <label>Insurance Expiry Date<input type="date" name="insurance_expiry" value="<%= details.insurance_expiry || vehicle.insurance_expiry || '' %>"></label>
+        <label>Driver 1 <b class="required-star">*</b><select name="driver_id" id="lhcDriver" required><option value="">Select driver</option>
+          <% drivers.forEach(d => { %><option value="<%= d.id %>" data-phone="<%= d.phone || '' %>" data-license="<%= d.license_no || '' %>" data-expiry="<%= d.license_expiry || '' %>" <%= l.driver_id == d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
+        </select></label>
+        <label>Mobile #<input id="lhcDriverPhone" value="<%= driver.phone || '' %>" readonly></label>
+        <label>Driver 2<select name="driver2_id" id="lhcDriver2"><option value="">Select driver</option><% drivers.forEach(d => { %><option value="<%= d.id %>" data-phone="<%= d.phone || '' %>"><%= d.name %></option><% }) %></select></label>
+        <label>Mobile #<input id="lhcDriver2Phone" readonly></label>
+        <label>DL #<input name="dl_no" id="lhcDlNo" value="<%= details.dl_no || driver.license_no || '' %>"></label>
+        <label>Expiry Date<input type="date" name="dl_expiry" id="lhcDlExpiry" value="<%= details.dl_expiry || driver.license_expiry || '' %>"></label>
+        <label>LHC Type<select name="lhc_type"><option value="">SELECT</option><% ['OWN','ATTACHED','MARKET'].forEach(x => { %><option <%= details.lhc_type === x ? 'selected' : '' %>><%= x %></option><% }) %></select></label>
+        <label>Vehicle Source<select name="vehicle_source"><option value="">SELECT</option><% ['OWN','ATTACHED','MARKET','BROKER'].forEach(x => { %><option <%= details.vehicle_source === x ? 'selected' : '' %>><%= x %></option><% }) %></select></label>
+        <label>Broker / Vendor<input name="broker_vendor" value="<%= details.broker_vendor || '' %>"></label>
+        <label>Broker PAN<input name="broker_pan" value="<%= details.broker_pan || '' %>"></label>
+        <label>Vendor CD #<input name="vendor_code" id="lhcVendorCode" value="<%= details.vendor_code || vendor.code || '' %>"></label>
+        <label>A/C No.<input name="bank_ac_no" id="lhcBankAc" value="<%= details.bank_ac_no || vendor.bank_ac || '' %>"></label>
+        <label>Paid To<input name="paid_to" id="lhcPaidTo" value="<%= details.paid_to || vendor.name || '' %>"></label>
+      </div>
+
+      <fieldset class="legacy-lhc-section"><legend>Owner Details</legend><div class="legacy-lhc-form">
+        <label>Owner Name<input name="owner_name" id="lhcOwnerName" value="<%= details.owner_name || vendor.name || '' %>"></label>
+        <label>PAN<input name="owner_pan" id="lhcOwnerPan" value="<%= details.owner_pan || vendor.pan || '' %>"></label>
+        <label>Address<textarea name="owner_address" id="lhcOwnerAddress" rows="2"><%= details.owner_address || vendor.address || '' %></textarea></label>
+        <label>Contact No.<input name="owner_phone" id="lhcOwnerPhone" value="<%= details.owner_phone || vendor.phone || '' %>"></label>
+        <label>Financer Name<input name="financer_name" value="<%= details.financer_name || '' %>"></label>
+        <label>Route<span class="legacy-inline-field"><input name="route" value="<%= details.route || '' %>"><button class="legacy-blue-button" type="button" data-add-route aria-label="Add route">+</button></span></label>
+        <label>Estimated Arrival Date/Time<span class="legacy-date-time"><input type="date" name="estimated_arrival_date" value="<%= details.estimated_arrival_date || '' %>"><input type="time" name="estimated_arrival_time" value="<%= details.estimated_arrival_time || '' %>"></span></label>
+        <label>Empty Lorry Weight<input type="number" step="any" min="0" name="empty_vehicle_weight" value="<%= details.empty_vehicle_weight || 0 %>"></label>
+        <label>Dharam Kanta Weight<input type="number" step="any" min="0" name="weighbridge_weight" value="<%= details.weighbridge_weight || 0 %>"></label>
+        <label>Charge Weight<input type="number" step="any" min="0" name="charge_weight" value="<%= details.charge_weight || 0 %>"></label>
+        <label>Rate<input type="number" step="any" min="0" name="rate" value="<%= details.rate || 0 %>"></label>
+        <label>POD Deposit To Branch<select name="pod_deposit_branch_id"><option value="">Select</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= details.pod_deposit_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></label>
+        <label>POD Submission Date<input type="date" name="pod_submission_date" value="<%= details.pod_submission_date || '' %>"></label>
+        <label>Seal No.<input name="seal_no" value="<%= details.seal_no || '' %>"></label>
+        <label class="legacy-lhc-check"><input type="checkbox" name="gps_available" value="1" <%= details.gps_available ? 'checked' : '' %>> GPS Available</label>
+      </div></fieldset>
+
+      <div class="legacy-lhc-section"><h3>Manifest Details</h3><div class="legacy-table-scroll">
+        <table class="legacy-data-table"><thead><tr><th>Manifest Type</th><th>Manifest #</th><th>Manifest Date</th><th>From</th><th>To</th><th>Estimated Arrival Date &amp; Time</th><th>Total Pckgs</th><th>Actual Weight</th><th>Charge Weight</th><th>Rate</th><th>Amount</th></tr></thead>
+          <tbody><% if (m) { let md = {}; try { md = JSON.parse(m.metadata_json || '{}'); } catch (e) { md = {}; } %>
+            <tr><td><%= md.manifest_type || '' %></td><td><%= m.manifest_no %></td><td><%= h.fmtDate(m.manifest_date) %></td><td><%= m.from_name || '' %></td><td><%= m.to_name || '' %></td>
+              <td><%= md.estimated_arrival_date ? `${h.fmtDate(md.estimated_arrival_date)} ${md.estimated_arrival_time || ''}` : '' %></td><td><%= m.pkgs || 0 %></td><td><%= m.weight || 0 %></td>
+              <td><%= details.charge_weight || m.weight || 0 %></td><td><%= details.rate || 0 %></td><td><%= h.money(l.hire_amount || 0) %></td></tr>
+          <% } else { %><tr><td colspan="11" class="legacy-empty">Choose a manifest above or continue as a standalone LHC.</td></tr><% } %></tbody>
+        </table></div></div>
+
+      <div class="legacy-lhc-lower">
+        <section class="legacy-lhc-section"><h3>Additional Expense</h3>
+          <div class="legacy-lhc-form">
+            <label>Lorry Hire Charges <b class="required-star">*</b><input type="number" step="any" min="0" name="hire_amount" value="<%= l.hire_amount || '' %>" required></label>
+            <label>Loading Charges<input type="number" step="any" min="0" name="loading_charges" value="<%= l.loading_charges || 0 %>"></label>
+            <label>Detention<input type="number" step="any" min="0" name="detention" value="<%= l.detention || 0 %>"></label>
+            <label>Other Expenses<input type="number" step="any" min="0" name="other_charges" value="<%= l.other_charges || 0 %>"></label>
+            <label>Other Deductions<input type="number" step="any" min="0" name="deductions" value="<%= l.deductions || 0 %>"></label>
+            <label>Advance Payable<input type="number" step="any" min="0" name="advance_amount" value="<%= l.advance_amount || 0 %>"></label>
+          </div>
+          <div class="legacy-lhc-form mt-2">
+            <label>TDS Type<input name="tds_type" value="<%= details.tds_type || 'AUTO FROM VENDOR' %>"></label>
+            <label>TDS %<input type="number" step="any" min="0" name="tds_rate" value="<%= l.tds_rate ?? 1 %>"></label>
+            <label>Applicable On<input id="lhcApplicableOn" readonly></label>
+            <label>Less TDS<input id="lhcTds" readonly></label>
+            <label>Cash Advance<input name="cash_advance" data-advance-component type="number" step="any" min="0" value="<%= details.cash_advance || 0 %>"></label>
+            <label>Bank Advance<input name="bank_advance" data-advance-component type="number" step="any" min="0" value="<%= details.bank_advance || 0 %>"></label>
+            <label>Petro Card Advance<input name="petro_card_advance" data-advance-component type="number" step="any" min="0" value="<%= details.petro_card_advance || 0 %>"></label>
+            <label>Less Advance<input id="lhcLessAdvance" readonly></label>
+            <label>Balance Payable<input id="lhcBalance" readonly></label>
+          </div>
+          <label class="legacy-lhc-wide-field">Advance Payable At<input name="advance_payable_at" value="<%= details.advance_payable_at || '' %>"></label>
+          <h4>Balance Payable At</h4>
+          <input type="hidden" name="balance_payable_json" id="lhcBalanceRows">
+          <div class="legacy-table-scroll"><table class="legacy-data-table"><thead><tr><th>S#</th><th>Branch</th><th>Amount</th><th>Action</th></tr></thead><tbody id="lhcBalanceRowsBody">
+            <% (details.balance_payable || [{ branch_id: '', amount: '' }]).forEach((row, i) => { %><tr data-balance-row><td><%= i + 1 %></td><td><select data-balance-branch><option value="">Select</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= row.branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></td>
+              <td><input type="number" min="0" step="any" data-balance-amount value="<%= row.amount || '' %>"></td><td><button type="button" data-remove-balance>×</button></td></tr><% }) %>
+          </tbody></table></div>
+          <button type="button" class="legacy-blue-button mt-2" data-add-balance>ADD MORE...</button>
+          <div class="legacy-lhc-multifuel" data-multifuel-panel hidden><label>Multi Fuel Details<textarea name="multi_fuel_details" rows="2"><%= details.multi_fuel_details || '' %></textarea></label></div>
+        </section>
+        <section class="legacy-lhc-section"><h3>Item Issued</h3><input type="hidden" name="items_issued_json" id="lhcItemsIssued">
+          <div class="legacy-table-scroll"><table class="legacy-data-table"><thead><tr><th>S#</th><th>Item</th><th>Collecting Branch</th><th>Issued</th><th>Serial#</th><th>Remarks</th></tr></thead><tbody id="lhcItemsBody">
+            <% (details.items_issued || [{ item: 'PETRO CARD' }]).forEach((row, i) => { %><tr data-item-row><td><%= i + 1 %></td><td><input data-item-name value="<%= row.item || '' %>"></td><td><input data-item-branch value="<%= row.collecting_branch || '' %>"></td>
+              <td><input type="checkbox" data-item-issued <%= row.issued === '1' ? 'checked' : '' %>></td><td><input data-item-serial value="<%= row.serial_no || '' %>"></td><td><input data-item-remarks value="<%= row.remarks || '' %>"></td></tr><% }) %>
+          </tbody></table></div>
+          <h3 class="mt-3">Check List</h3><input type="hidden" name="checklist_json" id="lhcChecklist">
+          <div class="legacy-table-scroll"><table class="legacy-data-table"><thead><tr><th>S#</th><th>Particulars</th><th>Attached</th><th>Document #</th><th>Remarks</th></tr></thead><tbody id="lhcChecklistBody">
+            <% (details.checklist || [{ particulars: 'RC / Fitness / Insurance' }]).forEach((row, i) => { %><tr data-checklist-row><td><%= i + 1 %></td><td><input data-checklist-name value="<%= row.particulars || '' %>"></td><td><input type="checkbox" data-checklist-attached <%= row.attached === '1' ? 'checked' : '' %>></td>
+              <td><input data-checklist-document value="<%= row.document_no || '' %>"></td><td><input data-checklist-remarks value="<%= row.remarks || '' %>"></td></tr><% }) %>
+          </tbody></table></div>
+        </section>
+      </div>
+      <div class="legacy-lhc-final">
+        <label><input type="checkbox" name="declaration_attached" value="1" <%= details.declaration_attached ? 'checked' : '' %>> Declaration Form Attach</label>
+        <label><input type="checkbox" name="lhc_not_for_payment" value="1" <%= details.lhc_not_for_payment ? 'checked' : '' %>> LHC Not For Payment</label>
+        <label class="legacy-lhc-wide-field">Remarks<textarea name="remarks" rows="2"><%= l.remarks || '' %></textarea></label>
+        <label><input type="checkbox" name="print_after_save" value="1" <%= details.print_after_save ? 'checked' : '' %>> Print After Save</label>
+      </div>
+      <div class="legacy-module-actions">
+        <button class="legacy-blue-button" type="submit">SAVE</button><button class="legacy-blue-button" type="submit" name="print_after_save" value="1">PRINT</button>
+        <a class="legacy-blue-button" href="/lhc">CANCEL</a><button class="legacy-blue-button" type="reset">CLEAR</button>
+        <button class="legacy-blue-button" type="button" data-toggle-multifuel>MULTI FUEL</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

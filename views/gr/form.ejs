@@ -1,0 +1,269 @@
+<%- include('../partials/header') %>
+<div class="legacy-booking-screen">
+  <div class="legacy-titlebar">
+    <strong>BOOKING <%= manualMode ? 'MANUAL' : 'COMPUTERIZE' %></strong>
+    <% if (!g.id) { %>
+      <label class="legacy-mode-label" for="grBookingMode">New Booking (GR)</label>
+      <select id="grBookingMode" class="legacy-mode-select" aria-label="New Booking (GR)">
+        <option value="/gr/new" <%= manualMode ? '' : 'selected' %>>Booking Computerize</option>
+        <option value="/gr/manual" <%= manualMode ? 'selected' : '' %>>Booking Manual</option>
+      </select>
+    <% } else { %>
+      <a class="legacy-mode-link" href="<%= manualMode ? '/gr/new' : '/gr/manual' %>"><%= manualMode ? 'COMPUTERIZE ENTRY' : 'MANUAL BOOKING' %></a>
+    <% } %>
+    <a href="/gr" class="legacy-close" title="Close">×</a>
+  </div>
+  <div class="legacy-companybar">
+    <span><b>Company :</b> <%= company.name %></span>
+    <span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span>
+    <span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-screen-tabs">
+    <a href="/gr" class="<%= path === '/gr' ? 'active' : '' %>">Search</a>
+    <a href="<%= manualMode ? '/gr/manual' : '/gr/new' %>" class="<%= !g.id ? 'active' : '' %>">Entry</a>
+    <a href="/gr?status=CANCELLED">Cancelled List</a>
+  </div>
+  <% if (error) { %><div class="alert alert-danger py-1 px-2 m-2 small"><%= error %></div><% } %>
+  <form method="post" id="grForm" class="legacy-gr-form" data-gr-id="<%= g.id || '' %>" data-manual-mode="<%= manualMode ? 'true' : 'false' %>" action="<%= g.id ? '/gr/' + g.id + '/edit' : (manualMode ? '/gr/manual' : '/gr/new') %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="invoice_details_json" value="<%= JSON.stringify(g.invoiceRows) %>">
+    <input type="hidden" name="package_details_json" value="<%= JSON.stringify(g.packageRows) %>">
+    <input type="hidden" name="invoice_no" value="<%= g.invoice_no || '' %>">
+    <input type="hidden" name="invoice_date" value="<%= g.invoice_date || '' %>">
+    <input type="hidden" name="invoice_value" value="<%= g.invoice_value || 0 %>">
+    <input type="hidden" name="ewaybill_no" value="<%= g.ewaybill_no || '' %>">
+    <input type="hidden" name="ewaybill_expiry" value="<%= g.ewaybill_expiry || '' %>">
+    <input type="hidden" name="packages" value="<%= g.packages || 0 %>">
+    <input type="hidden" name="goods_desc" value="<%= g.goods_desc || '' %>">
+    <input type="hidden" name="packing_type" value="<%= g.packing_type || '' %>">
+    <input type="hidden" name="actual_weight" value="<%= g.actual_weight || 0 %>">
+    <input type="hidden" name="volumetric_weight" value="<%= g.volumetric_weight || 0 %>">
+    <input type="hidden" name="charged_weight" value="<%= g.charged_weight || 0 %>">
+    <div class="legacy-form-scroll">
+      <div class="legacy-top-columns">
+        <section class="legacy-booking-panel">
+          <div class="legacy-booking-title">
+            <span>Booking Details</span>
+            <button type="button" class="legacy-booking-through" id="openEwayBooking">BOOKING THROUGH E-WAY BILL</button>
+          </div>
+          <div class="legacy-field-grid">
+            <label>Booking Branch <em>*</em></label><input class="legacy-input" value="<%= g.origin_name || workingBranch.name %>" readonly>
+            <label>Pickup From</label><input class="legacy-input" name="pickup_from" value="<%= g.pickup_from || '' %>">
+
+            <label>Booking Date <em>*</em></label><div class="legacy-date-time"><input type="date" class="legacy-input" name="gr_date" value="<%= g.gr_date %>" required><input type="time" class="legacy-input" name="booking_time" value="<%= g.booking_time || '' %>"></div>
+            <label>GR # <em>*</em></label><input class="legacy-input" value="<%= g.gr_no || 'Generated on save' %>" readonly>
+
+            <label>Destination <em>*</em></label><select class="legacy-input" name="dest_branch_id" required><option value="">Select</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= g.dest_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+            <label>Delivery Point</label><div class="legacy-check-field"><input class="legacy-input" name="delivery_point" value="<%= g.delivery_point || '' %>"><label><input type="checkbox" name="export_goods" id="exportGoods" <%= g.export_goods ? 'checked' : '' %>> Export</label></div>
+
+            <label>Booking Type <em>*</em></label><select class="legacy-input" name="payment_type"><% Object.entries(PAYMENT_TYPES).forEach(([k]) => { %><option value="<%= k %>" <%= (g.payment_type || 'TBB') === k ? 'selected' : '' %>><%= k %></option><% }) %></select>
+            <label>Collection At <% if (manualMode) { %><em>*</em><% } %></label><input class="legacy-input" name="collection_account" value="<%= g.collection_account || '' %>" <%= manualMode ? 'required' : '' %>>
+
+            <label>Customer / Bill To <em>*</em></label><select class="legacy-input" name="customer_id" <%= manualMode ? 'required' : '' %>><option value="">Select customer</option><% customers.forEach(c => { %><option value="<%= c.id %>" data-rate="<%= c.rate_per_kg %>" data-min="<%= c.min_freight %>" data-name="<%= c.name %>" data-gstin="<%= c.gstin || '' %>" <%= g.customer_id == c.id ? 'selected' : '' %>><%= c.name %> (<%= c.code %>)</option><% }) %></select>
+            <label>GST</label><input id="customerGstin" class="legacy-input" value="<%= (customers.find(c => c.id == g.customer_id) || {}).gstin || '' %>" readonly>
+
+            <label>Department</label><input class="legacy-input legacy-span-three" name="department" value="<%= g.department || '' %>">
+
+            <label>Consignor <em>*</em></label><div class="legacy-party-inline">
+              <select class="legacy-input legacy-gst-type" name="consignor_gst_type"><% ['GSTIN','UNREGISTERED'].forEach(v => { %><option value="<%= v %>" <%= (g.consignor_gst_type || 'GSTIN') === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
+              <input class="legacy-input legacy-gst-number" name="consignor_gstin" placeholder="GST" value="<%= g.consignor_gstin || '' %>">
+              <input class="legacy-input legacy-party-name" name="consignor_name" placeholder="CONSIGNOR" value="<%= g.consignor_name || '' %>" required>
+            </div>
+            <label>Consignee <em>*</em></label><div class="legacy-party-inline">
+              <select class="legacy-input legacy-gst-type" name="consignee_gst_type"><% ['GSTIN','UNREGISTERED'].forEach(v => { %><option value="<%= v %>" <%= (g.consignee_gst_type || 'GSTIN') === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
+              <input class="legacy-input legacy-gst-number" name="consignee_gstin" placeholder="GST" value="<%= g.consignee_gstin || '' %>">
+              <input class="legacy-input legacy-party-name" name="consignee_name" placeholder="CONSIGNEE" value="<%= g.consignee_name || '' %>" required>
+            </div>
+
+            <label>Pvt Marka/Seal No</label><input class="legacy-input" name="private_mark_seal" value="<%= g.private_mark_seal || '' %>">
+            <label>PO/Reference #</label><input class="legacy-input" name="po_reference" value="<%= g.po_reference || '' %>">
+
+            <label>Service/Product <em>*</em></label><select class="legacy-input" name="service_product"><% ['SURFACE','AIR','EXPRESS'].forEach(v => { %><option value="<%= v %>" <%= (g.service_product || 'SURFACE') === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
+            <label>Delivery Type <em>*</em></label><select class="legacy-input" name="delivery_type"><% ['DOOR','GODOWN','STATION'].forEach(v => { %><option value="<%= v %>" <%= (g.delivery_type || 'DOOR') === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
+
+            <label>Load Type <em>*</em></label><select class="legacy-input" name="load_type"><% ['PART LOAD','FULL LOAD','VEHICLE'].forEach(v => { %><option value="<%= v %>" <%= (g.load_type || 'PART LOAD') === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
+            <label>MKT. Executive</label><input class="legacy-input" name="mkt_executive" value="<%= g.mkt_executive || '' %>">
+
+            <label>Vehicle #</label><input class="legacy-input" name="vehicle_number" value="<%= g.vehicle_number || '' %>">
+            <label>Vehicle Type</label><input class="legacy-input" name="vehicle_type" value="<%= g.vehicle_type || '' %>">
+
+            <label>Route</label><input class="legacy-input" name="route" value="<%= g.route || '' %>">
+            <label>Distance in KM</label><input type="number" min="0" step="any" class="legacy-input" name="distance_km" value="<%= g.distance_km || 0 %>">
+
+            <label>Shipment No</label><input class="legacy-input" name="shipment_no" value="<%= g.shipment_no || '' %>">
+            <label>Bill No</label><input class="legacy-input" value="<%= g.bill_no || '' %>" readonly>
+          </div>
+        </section>
+        <section class="legacy-party-panel">
+          <ul class="legacy-right-tabs" role="tablist">
+            <li><button class="active" data-bs-toggle="tab" data-bs-target="#consignorTab" type="button">Consignor</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#consigneeTab" type="button">Consignee</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#remarksTab" type="button">Remarks</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#freightTab" type="button">Freight</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#insuranceTab" type="button">Insurance</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#instructionTab" type="button">Special Instruction</button></li>
+            <li><button data-bs-toggle="tab" data-bs-target="#codTab" type="button">COD</button></li>
+          </ul>
+          <div class="tab-content legacy-tab-content">
+            <div class="tab-pane fade show active" id="consignorTab"><div class="legacy-tab-fields">
+              <label>Dealer Code</label><input class="legacy-input" name="consignor_dealer_code" value="<%= g.consignor_dealer_code || '' %>">
+              <label>Address</label><textarea class="legacy-input legacy-address" name="consignor_address"><%= g.consignor_address || '' %></textarea>
+              <label>City</label><div class="legacy-city-pair"><input class="legacy-input" name="consignor_city" value="<%= g.consignor_city || '' %>"><input class="legacy-input" name="consignor_pin" value="<%= g.consignor_pin || '' %>" placeholder="PIN"></div>
+              <label>State</label><input class="legacy-input" name="consignor_state" value="<%= g.consignor_state || '' %>">
+              <label>Mobile No.</label><input class="legacy-input" name="consignor_phone" value="<%= g.consignor_phone || '' %>">
+              <label>Email ID</label><input type="email" class="legacy-input" name="consignor_email" value="<%= g.consignor_email || '' %>">
+              <label>IEC Code</label><input class="legacy-input" name="iec_code" value="<%= g.iec_code || '' %>">
+              <label>Bank A/D. No.</label><input class="legacy-input" name="bank_ad_no" value="<%= g.bank_ad_no || '' %>">
+            </div></div>
+            <div class="tab-pane fade" id="consigneeTab"><div class="legacy-tab-fields">
+              <label>Dealer Code</label><input class="legacy-input" name="consignee_dealer_code" value="<%= g.consignee_dealer_code || '' %>">
+              <label>Address</label><textarea class="legacy-input legacy-address" name="consignee_address"><%= g.consignee_address || '' %></textarea>
+              <label>City</label><div class="legacy-city-pair"><input class="legacy-input" name="consignee_city" value="<%= g.consignee_city || '' %>"><input class="legacy-input" name="consignee_pin" value="<%= g.consignee_pin || '' %>" placeholder="PIN"></div>
+              <label>State</label><input class="legacy-input" name="consignee_state" value="<%= g.consignee_state || '' %>">
+              <label>Mobile No.</label><input class="legacy-input" name="consignee_phone" value="<%= g.consignee_phone || '' %>">
+              <label>Email ID</label><input type="email" class="legacy-input" name="consignee_email" value="<%= g.consignee_email || '' %>">
+            </div></div>
+            <div class="tab-pane fade" id="remarksTab"><div class="legacy-tab-fields legacy-single-column">
+              <label>Remarks</label><textarea class="legacy-input legacy-notes" name="remarks"><%= g.remarks || '' %></textarea>
+            </div></div>
+            <div class="tab-pane fade" id="freightTab"><div class="legacy-tab-fields">
+              <label>Rate Basis</label><select class="legacy-input" name="rate_basis"><% [['KG','Per kg'],['PKG','Per package'],['FTL','Per vehicle']].forEach(([k,l]) => { %><option value="<%= k %>" <%= (g.rate_basis || 'KG') === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
+              <label>Rate ₹</label><input type="number" step="any" min="0" class="legacy-input" name="rate" value="<%= g.rate || '' %>">
+              <label>Freight ₹</label><input type="number" step="any" min="0" class="legacy-input" name="freight" value="<%= g.freight || '' %>">
+              <label>Docket Charges</label><input type="number" step="any" min="0" class="legacy-input" name="docket_charges" value="<%= g.docket_charges || '' %>">
+              <label>Loading/Unloading</label><input type="number" step="any" min="0" class="legacy-input" name="loading_charges" value="<%= g.loading_charges || '' %>">
+              <label>Door Delivery</label><input type="number" step="any" min="0" class="legacy-input" name="door_delivery" value="<%= g.door_delivery || '' %>">
+              <label>Other Charges</label><input type="number" step="any" min="0" class="legacy-input" name="other_charges" value="<%= g.other_charges || '' %>">
+              <label>GST Rate</label><select class="legacy-input" name="gst_rate"><% [[5,'5%'],[18,'18%'],[0,'0%'],[12,'12%']].forEach(([r,l]) => { %><option value="<%= r %>" <%= Number(g.gst_rate) === r ? 'selected' : '' %>><%= l %></option><% }) %></select>
+              <label>GST Paid By</label><select class="legacy-input" name="gst_paid_by"><% [['CONSIGNOR','Consignor'],['CONSIGNEE','Consignee'],['TRANSPORTER','Transporter']].forEach(([k,l]) => { %><option value="<%= k %>" <%= g.gst_paid_by === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
+              <input type="hidden" name="min_freight" value="<%= g.min_freight || 0 %>">
+            </div><div class="legacy-auto-freight"><input type="checkbox" name="auto_freight" id="af" <%= g.id ? '' : 'checked' %>><label for="af">Freight as per tariff</label><div id="tariffNote"></div></div></div>
+            <div class="tab-pane fade" id="insuranceTab"><div class="legacy-tab-fields">
+              <label>Insurance Value ₹</label><input type="number" min="0" step="any" class="legacy-input" name="insurance_amount" value="<%= g.insurance_amount || '' %>">
+              <label>Insurance Company/Policy</label><input class="legacy-input" name="insurance_policy" value="<%= g.insurance_policy || '' %>">
+              <label>Invoice Value ₹</label><input class="legacy-input" id="insuranceInvoiceTotal" readonly>
+            </div></div>
+            <div class="tab-pane fade" id="instructionTab"><div class="legacy-tab-fields legacy-single-column">
+              <label>Special Instruction</label><textarea class="legacy-input legacy-notes" name="special_instruction"><%= g.special_instruction || '' %></textarea>
+            </div></div>
+            <div class="tab-pane fade" id="codTab"><div class="legacy-tab-fields">
+              <label>COD</label><label class="legacy-checkbox-label"><input type="checkbox" name="cod_required" id="codRequired" <%= g.cod_required ? 'checked' : '' %>> COD Required</label>
+              <label>COD Amount ₹</label><input type="number" min="0" step="any" class="legacy-input" name="cod_amount" value="<%= g.cod_amount || '' %>">
+            </div></div>
+          </div>
+        </section>
+      </div>
+      <div class="legacy-invoice-block">
+        <div class="legacy-section-heading"><span>Invoice / E-way Bill Details</span><button type="button" class="legacy-add-button" id="addInvoiceRow">Add more...</button></div>
+        <div class="legacy-table-scroll"><table class="legacy-grid-table legacy-invoice-table">
+          <thead><tr><th>S#</th><th>Invoice #</th><th>Date</th><th>Value</th><th>Eway Bill #</th><th>Date</th><th>Valid Upto</th><th></th></tr></thead>
+          <tbody id="invoiceRows"><% g.invoiceRows.forEach((r, i) => { %>
+            <tr data-invoice-row><td class="legacy-row-number"><%= i + 1 %></td>
+              <td><input class="legacy-input" data-field="invoice_no" value="<%= r.invoice_no || '' %>"></td>
+              <td><input type="date" class="legacy-input" data-field="invoice_date" value="<%= r.invoice_date || '' %>"></td>
+              <td><input type="number" step="any" min="0" class="legacy-input legacy-number" data-field="value" value="<%= r.value || '' %>"></td>
+              <td><input class="legacy-input" inputmode="numeric" maxlength="12" data-field="ewaybill_no" value="<%= r.ewaybill_no || '' %>"></td>
+              <td><input type="date" class="legacy-input" data-field="ewaybill_date" value="<%= r.ewaybill_date || '' %>"></td>
+              <td><input type="date" class="legacy-input" data-field="valid_upto" value="<%= r.valid_upto || '' %>"></td>
+              <td><button type="button" class="legacy-remove-button" data-remove-row aria-label="Remove invoice row">×</button></td>
+            </tr>
+          <% }) %></tbody>
+        </table></div>
+        <div class="legacy-invoice-footer"><label><input type="checkbox" name="ncv" id="ncv" <%= g.ncv ? 'checked' : '' %>> NCV</label><strong>Total: <span id="invoiceTotal">0.00</span></strong></div>
+      </div>
+      <div class="legacy-package-block">
+        <div class="legacy-table-scroll"><table class="legacy-grid-table legacy-package-table">
+          <thead><tr><th>No Of Pckgs</th><th>Content</th><th>Packing</th><th>Actual Weight</th><th>Vol./CBM Weight</th><th>Charge Weight</th><th></th></tr></thead>
+          <tbody id="packageRows"><% g.packageRows.forEach((r) => { %>
+            <tr data-package-row>
+              <td><input type="number" min="0" step="1" class="legacy-input legacy-number" data-field="packages" value="<%= r.packages || '' %>"></td>
+              <td><input class="legacy-input" data-field="content" value="<%= r.content || '' %>"></td>
+              <td><input class="legacy-input" data-field="packing" value="<%= r.packing || 'BOX' %>"></td>
+              <td><input type="number" min="0" step="any" class="legacy-input legacy-number" data-field="actual_weight" value="<%= r.actual_weight || '' %>"></td>
+              <td><input type="number" min="0" step="any" class="legacy-input legacy-number" data-field="volumetric_weight" value="<%= r.volumetric_weight || '' %>"></td>
+              <td><input type="number" min="0" step="any" class="legacy-input legacy-number" data-field="charged_weight" value="<%= r.charged_weight || '' %>"></td>
+              <td><button type="button" class="legacy-remove-button" data-remove-row aria-label="Remove package row">×</button></td>
+            </tr>
+          <% }) %></tbody>
+        </table></div>
+        <div class="legacy-package-tools">
+          <button type="button" class="legacy-add-button" id="addPackageRow">Add more...</button>
+          <label><input type="checkbox" name="input_dimensions" id="inputDimensions" <%= g.input_dimensions ? 'checked' : '' %>> Input Dimension</label>
+          <label><input type="checkbox" name="input_multiple_rate" id="inputMultipleRate" <%= g.input_multiple_rate ? 'checked' : '' %>> Input Multiple Rate</label>
+          <span class="legacy-freight-on">Freight On <select class="legacy-input" name="freight_on"><option value="VEHICLE" <%= (g.freight_on || 'VEHICLE') === 'VEHICLE' ? 'selected' : '' %>>VEHICLE</option><option value="MANUAL" <%= g.freight_on === 'MANUAL' ? 'selected' : '' %>>MANUAL</option></select></span>
+          <label><input type="checkbox" name="manual_freight" id="manualFreight" <%= g.manual_freight ? 'checked' : '' %>> Manual Rates</label>
+          <button type="button" class="legacy-calculate-button" id="calculateFreight">CALCULATE FREIGHT</button>
+        </div>
+      </div>
+      <div class="legacy-totalbar"><strong>Total:</strong><span>Pkgs: <b id="packageCount">0</b></span><span>Actual Weight: <b id="actualWeightTotal">0.00</b></span><span>Volumetric Weight: <b id="volWeightTotal">0.00</b></span><span>Charge Weight: <b id="chargedWeightTotal">0.00</b></span><span>Freight: ₹<b id="subTotal">0.00</b></span><span>GST: ₹<b id="gstAmt">0.00</b></span><span>Grand Total: ₹<b id="grandTotal">0.00</b></span></div>
+      <div class="legacy-bottom-fields">
+        <label><input type="checkbox" name="print_after" value="1" id="printAfter"> Print After Save</label>
+        <label>Job# <input class="legacy-input" name="job_no" value="<%= g.job_no || '' %>"></label>
+        <label>Shipping Date <input type="date" class="legacy-input" name="shipping_date" value="<%= g.shipping_date || '' %>"></label>
+        <label>Expected Delivery Date <input type="date" class="legacy-input" name="expected_delivery_date" value="<%= g.expected_delivery_date || '' %>"></label>
+        <label><input type="checkbox" name="void_shipment" id="voidShipment" <%= g.void_shipment ? 'checked' : '' %>> Void</label>
+        <label>No. of MotherBags <input type="number" min="0" class="legacy-input legacy-small-input" name="mother_bags" value="<%= g.mother_bags || '' %>"></label>
+        <label><input type="checkbox" name="cc_attached" id="ccAttached" <%= g.cc_attached ? 'checked' : '' %>> CC Attached</label>
+        <label>Mawb No <input class="legacy-input" name="mawb_no" value="<%= g.mawb_no || '' %>"></label>
+        <label>Mawb Pckgs <input type="number" min="0" class="legacy-input legacy-small-input" name="mawb_packages" value="<%= g.mawb_packages || '' %>"></label>
+        <label>Weight <input type="number" min="0" step="any" class="legacy-input legacy-small-input" name="mother_bag_weight" value="<%= g.mother_bag_weight || '' %>"></label>
+        <label>Supplementary Bill No <input class="legacy-input" name="supplementary_bill_no" value="<%= g.supplementary_bill_no || '' %>"></label>
+      </div>
+      <div class="legacy-credit-box d-none" id="creditBox"><span id="creditText"></span><% if (can('credit_override')) { %><label>Credit override reason <input class="legacy-input" name="override_reason" value="<%= g.override_reason || '' %>" placeholder="Reason"></label><% } %></div>
+    </div>
+    <div class="legacy-actionbar">
+      <button type="submit" class="legacy-action-button" name="save" value="1">SAVE</button>
+      <button type="button" class="legacy-action-button" data-reset-gr>CLEAR</button>
+      <button type="button" class="legacy-action-button" data-bs-toggle="tab" data-bs-target="#instructionTab">OTHER DETAIL</button>
+      <a class="legacy-action-button" href="<%= g.id ? '/gr/' + g.id : '/gr' %>">CANCEL</a>
+      <% if (!g.id) { %><button type="submit" class="legacy-action-button" name="print_after" value="1">PRINT</button><% } else { %><a class="legacy-action-button" href="/gr/<%= g.id %>/print" target="_blank">PRINT</a><% } %>
+    </div>
+  </form>
+</div>
+<div class="modal fade legacy-eway-modal" id="ewayBookingModal" tabindex="-1" aria-labelledby="ewayBookingModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="ewayBookingModalTitle">Please Select Following</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="legacy-eway-fields">
+          <label for="ewayBookingBranch">Booking Branch <em>*</em></label>
+          <input id="ewayBookingBranch" class="legacy-input" value="<%= g.origin_name || workingBranch.name %>" readonly>
+          <label for="ewayBookingDestination">Destination <em>*</em></label>
+          <select id="ewayBookingDestination" class="legacy-input">
+            <option value="">Select</option>
+            <% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= g.dest_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %>
+          </select>
+
+          <label for="ewayBookingPayment">Booking Type <em>*</em></label>
+          <select id="ewayBookingPayment" class="legacy-input"><% Object.entries(PAYMENT_TYPES).forEach(([k]) => { %><option value="<%= k %>" <%= (g.payment_type || 'TBB') === k ? 'selected' : '' %>><%= k %></option><% }) %></select>
+          <label for="ewayBookingCount">No. of Eway Bill</label>
+          <input type="number" min="1" max="100" step="1" id="ewayBookingCount" class="legacy-input" value="1">
+
+          <label for="ewayBookingCustomer">Customer/ Bill To <em>*</em></label>
+          <select id="ewayBookingCustomer" class="legacy-input">
+            <option value="">Select customer</option>
+            <% customers.forEach(c => { %><option value="<%= c.id %>" data-gstin="<%= c.gstin || '' %>" <%= g.customer_id == c.id ? 'selected' : '' %>><%= c.name %> (<%= c.code %>)</option><% }) %>
+          </select>
+          <label for="ewayBookingGst">GST</label>
+          <input id="ewayBookingGst" class="legacy-input" value="<%= (customers.find(c => c.id == g.customer_id) || {}).gstin || '' %>" readonly>
+
+          <label for="ewayBookingInvoiceTotal">Total Invoice Value</label>
+          <input id="ewayBookingInvoiceTotal" class="legacy-input legacy-number" value="0.00" readonly>
+        </div>
+        <div class="legacy-eway-table-wrap">
+          <table class="legacy-eway-table">
+            <thead><tr><th>S#</th><th>Eway Bill #</th></tr></thead>
+            <tbody id="ewayModalRows"></tbody>
+          </table>
+        </div>
+        <div class="legacy-eway-actions"><button type="button" class="btn btn-primary btn-sm" id="continueEwayBooking">CONTINUE</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

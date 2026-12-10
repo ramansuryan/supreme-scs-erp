@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Balance sheet as on <%= h.fmtDate(asof) %></h1><div class="d-flex gap-2 no-print"><form class="d-flex gap-1"><input type="date" class="form-control form-control-sm" name="asof" value="<%= asof %>"><button class="btn btn-sm btn-outline-secondary">Show</button></form><button class="btn btn-sm btn-outline-secondary" data-print>Print</button></div></div>
+<% if (Math.abs(diff) >= 0.01) { %><div class="alert alert-warning">Assets and liabilities differ by ₹ <%= h.money(Math.abs(diff)) %>. This comes from opening balances that don't match. Check the trial balance.</div><% } %>
+<div class="row g-3">
+<div class="col-lg-6"><div class="card h-100"><div class="card-header">Capital & liabilities</div><table class="table table-sm mb-0">
+<% liab.forEach(g => { %><tr class="table-light fw-semibold"><td><%= g.name %></td><td class="num"><%= h.money(g.total) %></td></tr><% g.rows.forEach(a => { %><tr><td class="ps-4"><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a></td><td class="num"><%= h.money(a.v) %></td></tr><% }) %><% }) %>
+<tr class="table-light fw-semibold"><td>Profit & loss account (accumulated)</td><td class="num"><%= h.money(profit) %></td></tr>
+<tr class="fw-bold border-top"><td>Total</td><td class="num">₹ <%= h.money(tl) %></td></tr></table></div></div>
+<div class="col-lg-6"><div class="card h-100"><div class="card-header">Assets</div><table class="table table-sm mb-0">
+<% assets.forEach(g => { %><tr class="table-light fw-semibold"><td><%= g.name %></td><td class="num"><%= h.money(g.total) %></td></tr><% g.rows.forEach(a => { %><tr><td class="ps-4"><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a></td><td class="num"><%= h.money(a.v) %></td></tr><% }) %><% }) %>
+<tr class="fw-bold border-top"><td>Total</td><td class="num">₹ <%= h.money(ta) %></td></tr></table></div></div>
+</div>
+<p class="small text-muted mt-2">Negative figures are balances on the "wrong" side, e.g. a bank overdraft shown under Bank Accounts or GST input credit under Duties & Taxes.</p>
+<%- include('../partials/footer') %>

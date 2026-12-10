@@ -1,0 +1,18 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3">
+<table class="noborder"><tr><td style="width:60%"><h2><%= company.name %></h2><%= company.address %><br>GSTIN: <%= b.branch_gstin || company.gstin || '—' %> · PAN: <%= company.pan || '' %><br><%= company.phone || '' %> <%= company.email || '' %></td>
+<td class="text-end"><b style="font-size:16px"><%= b.bill_type === 'DEBIT_NOTE' ? 'DEBIT NOTE' : 'TAX INVOICE' %></b><br>(Goods Transport Agency)<br><%= b.bill_type === 'DEBIT_NOTE' ? 'Note' : 'Bill' %> no: <b><%= b.bill_no %></b><br>Date: <%= h.fmtDate(b.bill_date) %><br>Due: <%= h.fmtDate(b.due_date) %><% if (qr) { %><br><img src="<%= qr %>" alt="E-invoice QR" width="110"><% } %></td></tr></table>
+<% if (b.irn) { %><p class="small mb-1">IRN: <%= b.irn %> · Ack No: <%= b.ack_no || '' %> · Ack Date: <%= b.ack_date || '' %></p><% } %>
+<table class="mt-2"><tr><td><b>Bill to:</b> <%= b.customer_name %><br><%= b.customer_address || '' %> <%= b.customer_city || '' %><br>State: <%= b.customer_state || '' %> · GSTIN: <%= b.customer_gstin || '—' %></td><td style="width:35%">SAC: 996511<br>Place of supply: <%= b.customer_state || '' %></td></tr></table>
+<table class="mt-2"><tr><th>#</th><th>GR no.</th><th>Date</th><th>From</th><th>To</th><th>Consignee</th><th>Invoice</th><th>Pkgs</th><th>Wt</th><th>Freight</th><th>Other</th><th>Taxable</th></tr>
+<% b.grs.forEach((g, i) => { %><tr><td><%= i + 1 %></td><td><%= g.gr_no %></td><td><%= h.fmtDate(g.gr_date) %></td><td><%= g.origin_code %></td><td><%= g.dest_code %></td><td><%= g.consignee_name %></td><td><%= g.invoice_no || '' %></td><td><%= g.packages %></td><td><%= g.charged_weight %></td><td class="text-end"><%= h.money(g.freight) %></td><td class="text-end"><%= h.money(g.sub_total - g.freight) %></td><td class="text-end"><%= h.money(g.sub_total) %></td></tr><% }) %>
+</table>
+<table class="mt-2" style="width:45%;margin-left:auto">
+<tr><td>Taxable value</td><td class="text-end"><%= h.money(b.sub_total) %></td></tr>
+<% if (!b.grs.length) { %><tr><td colspan="2" class="small"><%= b.bill_type === 'DEBIT_NOTE' ? 'Additional transport charges (see debit note narration)' : 'Opening bill brought forward' %></td></tr><% } %>
+<% if (b.gst_amount > 0) { if (b.igst) { %><tr><td>IGST</td><td class="text-end"><%= h.money(b.gst_amount) %></td></tr><% } else { %><tr><td>CGST</td><td class="text-end"><%= h.money(b.gst_amount / 2) %></td></tr><tr><td>SGST</td><td class="text-end"><%= h.money(b.gst_amount / 2) %></td></tr><% } } else { %><tr><td colspan="2" class="small">GST payable by recipient under reverse charge</td></tr><% } %>
+<tr><th>Total</th><th class="text-end">₹ <%= h.money(b.total) %></th></tr></table>
+<p class="mt-2"><b><%= h.amountInWords(b.total) %></b></p>
+<table class="noborder"><tr><td style="width:60%" class="small"><b>Bank details:</b> <%= company.bank_name || '' %> · A/c <%= company.bank_ac || '' %> · IFSC <%= company.bank_ifsc || '' %><div style="white-space:pre-line" class="mt-2"><%= company.terms %></div></td><td class="text-end">For <%= company.name %><br><br><br>Authorised signatory</td></tr></table>
+</div>
+<%- include('../partials/print-foot') %>

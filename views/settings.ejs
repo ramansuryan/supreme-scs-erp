@@ -1,0 +1,20 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Company settings</h1></div>
+<div class="row g-3">
+<div class="col-lg-6"><div class="card"><div class="card-header">Shown on GR, bill and LHC prints</div><div class="card-body">
+<form method="post" action="/settings"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="row g-2">
+  <% [['name','Company name'],['pin','PIN code'],['gstin','GSTIN'],['pan','PAN'],['phone','Phone'],['email','Email'],['bank_name','Bank name'],['bank_ac','Bank account no.'],['bank_ifsc','IFSC']].forEach(([k,l]) => { %>
+    <div class="col-md-6"><label class="form-label"><%= l %></label><input class="form-control form-control-sm" name="<%= k %>" value="<%= company[k] || '' %>"></div>
+  <% }) %>
+  <div class="col-12"><label class="form-label">Address</label><textarea class="form-control form-control-sm" name="address" rows="2"><%= company.address || '' %></textarea></div>
+  <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" name="expense_docs_required" value="1" <%= company.expense_docs_required ? 'checked' : '' %>> Invoice / document compulsory for every expense entry</label></div>
+  <div class="col-12"><label class="form-label">Terms & conditions (printed on bills/GR)</label><textarea class="form-control form-control-sm" name="terms" rows="4"><%= company.terms || '' %></textarea></div>
+</div>
+<button class="btn btn-primary mt-3">Save</button></form></div></div></div>
+<div class="col-lg-6"><div class="card"><div class="card-header">Recent activity (audit log)</div><div class="table-responsive" style="max-height:520px">
+<table class="table table-sm mb-0"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Record</th></tr></thead><tbody>
+<% audit.forEach(a => { %><tr><td class="text-nowrap"><%= a.at %></td><td><%= a.username || '' %></td><td><%= a.action %></td><td><%= a.entity %> <%= a.entity_id || '' %></td></tr><% }) %>
+</tbody></table></div></div></div>
+</div>
+<%- include('partials/footer') %>

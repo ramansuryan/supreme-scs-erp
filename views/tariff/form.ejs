@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1><a class="btn btn-sm btn-outline-secondary" href="/tariff">Back</a></div>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<form method="post" action="/tariff/<%= k.id || 'new' %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><fieldset <%= can('tariff') ? '' : 'disabled' %>>
+<div class="card mb-3"><div class="card-body row g-2">
+<div class="col-md-4"><label class="form-label req">Customer</label><select class="form-select form-select-sm" name="customer_id" required><option value="">—</option><% customers.forEach(c => { %><option value="<%= c.id %>" <%= k.customer_id == c.id ? 'selected' : '' %>><%= c.name %> (<%= c.code %>)</option><% }) %></select></div>
+<div class="col-md-3"><label class="form-label">Contract name</label><input class="form-control form-control-sm" name="name" value="<%= k.name || '' %>" placeholder="e.g. Rate contract FY 26-27"></div>
+<div class="col-md-2"><label class="form-label req">Valid from</label><input type="date" class="form-control form-control-sm" name="valid_from" value="<%= k.valid_from %>"></div>
+<div class="col-md-2"><label class="form-label">Valid to</label><input type="date" class="form-control form-control-sm" name="valid_to" value="<%= k.valid_to || '' %>"></div>
+<div class="col-md-1 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" id="ka" <%= k.active ? 'checked' : '' %>><label class="form-check-label" for="ka">Active</label></div></div>
+<div class="col-12"><label class="form-label">Remarks / terms</label><input class="form-control form-control-sm" name="remarks" value="<%= k.remarks || '' %>"></div></div></div>
+<div class="card"><div class="card-header">Rates (leave From or To blank for "any")</div><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>From</th><th>To</th><th>Basis</th><th style="width:100px">Rate ₹</th><th style="width:100px">Minimum ₹</th><th style="width:90px">Docket ₹</th><th style="width:110px">Vehicle (FTL)</th><th style="width:80px">Transit days</th></tr></thead><tbody>
+<% for (let i = 0; i < Math.max(lines.length + 5, 10); i++) { const l = lines[i] || {}; %><tr>
+<td><select class="form-select form-select-sm" name="from_<%= i %>"><option value="">Any</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= l.from_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></td>
+<td><select class="form-select form-select-sm" name="to_<%= i %>"><option value="">Any</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= l.to_branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></td>
+<td><select class="form-select form-select-sm" name="basis_<%= i %>"><% Object.entries(BASIS).forEach(([bk, bl]) => { %><option value="<%= bk %>" <%= (l.basis || 'KG') === bk ? 'selected' : '' %>><%= bl %></option><% }) %></select></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm text-end" name="rate_<%= i %>" value="<%= l.rate || '' %>"></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm text-end" name="min_<%= i %>" value="<%= l.min_freight || '' %>"></td>
+<td><input type="number" step="any" min="0" class="form-control form-control-sm text-end" name="dk_<%= i %>" value="<%= l.docket_charges || '' %>"></td>
+<td><input class="form-control form-control-sm" name="vt_<%= i %>" value="<%= l.vehicle_type || '' %>"></td>
+<td><input type="number" min="0" class="form-control form-control-sm" name="td_<%= i %>" value="<%= l.transit_days || '' %>"></td></tr><% } %>
+</tbody></table></div></div>
+<% if (can('tariff')) { %><button class="btn btn-primary mt-3">Save contract</button><% } %></fieldset></form>
+<p class="small text-muted mt-2">To change rates from a date, use "Copy / revise" on the list, set the new valid-from, and set a valid-to on the old contract. Old GRs keep their booked rate.</p>
+<%- include('../partials/footer') %>

@@ -1,0 +1,8 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Reports</h1></div>
+<div class="row g-3"><% Object.entries(groups).forEach(([g, list]) => { %>
+<div class="col-md-6 col-xl-4"><div class="card h-100"><div class="card-header"><%= g %></div><div class="list-group list-group-flush">
+<% list.forEach(r => { %><a class="list-group-item list-group-item-action" href="/reports/<%= r.key %>"><i class="bi bi-file-earmark-bar-graph me-1"></i> <%= r.title %></a><% }) %></div></div></div>
+<% }) %></div>
+<p class="small text-muted mt-3">Every report can be downloaded as a CSV file that opens in Excel.</p>
+<%- include('../partials/footer') %>

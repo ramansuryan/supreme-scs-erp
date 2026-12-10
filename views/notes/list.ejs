@@ -1,0 +1,11 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Credit & debit notes</h1><div class="d-flex gap-2 flex-wrap">
+<form class="d-flex gap-1"><select class="form-select form-select-sm" name="type"><option value="">All notes</option><option value="CN" <%= type === 'CN' ? 'selected' : '' %>>Credit notes</option><option value="DN" <%= type === 'DN' ? 'selected' : '' %>>Debit notes</option></select>
+<select class="form-select form-select-sm" name="status"><option value="">Any status</option><% ['PENDING','APPROVED','REJECTED','CANCELLED'].forEach(s => { %><option <%= status === s ? 'selected' : '' %>><%= s %></option><% }) %></select><button class="btn btn-sm btn-outline-secondary">Show</button></form>
+<% if (can('credit_notes')) { %><a class="btn btn-sm btn-primary" href="/notes/new?type=CN">+ Credit note</a><a class="btn btn-sm btn-outline-primary" href="/notes/new?type=DN">+ Debit note</a><% } %></div></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Note no.</th><th>Type</th><th>Date</th><th>Customer</th><th>Against bill</th><th>Reason</th><th class="num">Taxable</th><th class="num">GST</th><th class="num">Total</th><th>Status</th><th>IRN</th></tr></thead><tbody>
+<% rows.forEach(n => { %><tr><td><a href="/notes/<%= n.id %>"><%= n.note_no %></a></td><td><%= n.note_type === 'CN' ? 'Credit' : 'Debit' %></td><td><%= h.fmtDate(n.note_date) %></td><td><%= n.customer_name %></td><td><%= n.bill_no || '' %></td><td class="small"><%= REASONS[n.note_type][n.reason_code] %></td>
+<td class="num"><%= h.money(n.taxable) %></td><td class="num"><%= h.money(n.gst_amount) %></td><td class="num fw-semibold"><%= h.money(n.total) %></td><td><%- include('../partials/status', { s: { PENDING: 'PENDING', APPROVED: 'RECEIVED', REJECTED: 'CANCELLED', CANCELLED: 'CANCELLED' }[n.status] }) %> <span class="small text-muted"><%= n.status.toLowerCase() %></span></td><td class="small"><%= n.irn ? '✓' : '' %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="11" class="text-center text-muted py-4">No notes.</td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

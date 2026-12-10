@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Tariff / contract master</h1><div class="d-flex gap-2">
+<form><select class="form-select form-select-sm auto-submit" name="customer_id"><option value="">All customers</option><% customers.forEach(c => { %><option value="<%= c.id %>" <%= cid === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></form>
+<% if (can('tariff')) { %><a class="btn btn-sm btn-primary" href="/tariff/new<%= cid ? '?customer_id=' + cid : '' %>"><i class="bi bi-plus"></i> New contract</a><% } %></div></div>
+<div class="row g-3"><div class="col-xl-8"><div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Contract</th><th>Customer</th><th>Name</th><th>Valid</th><th class="num">Rate lines</th><th class="num">GRs booked</th><th>Status</th><th></th></tr></thead><tbody>
+<% rows.forEach(k => { %><tr><td><a href="/tariff/<%= k.id %>"><%= k.contract_no %></a></td><td><%= k.customer_name %></td><td><%= k.name || '' %></td><td class="small text-nowrap"><%= h.fmtDate(k.valid_from) %> – <%= k.valid_to ? h.fmtDate(k.valid_to) : 'open' %></td><td class="num"><%= k.lines %></td><td class="num"><%= k.grs %></td>
+<td><span class="badge text-bg-<%= { ACTIVE: 'success', FUTURE: 'info', EXPIRED: 'secondary', INACTIVE: 'dark' }[k.state] %>"><%= k.state.toLowerCase() %></span></td><td><% if (can('tariff')) { %><a class="small" href="/tariff/new?copy=<%= k.id %>">Copy / revise</a><% } %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No contracts yet.</td></tr><% } %></tbody></table></div></div></div>
+<div class="col-xl-4"><div class="card"><div class="card-header">Customers without an active contract</div><table class="table table-sm mb-0"><% noContract.forEach(c => { %><tr><td><%= c.name %></td><td class="small text-muted"><%= c.rate_per_kg ? 'uses ₹' + c.rate_per_kg + '/kg from master' : 'no rate' %></td><td><% if (can('tariff')) { %><a class="small" href="/tariff/new?customer_id=<%= c.id %>">Add</a><% } %></td></tr><% }) %>
+<% if (!noContract.length) { %><tr><td class="text-muted">All customers have a contract.</td></tr><% } %></table></div></div></div>
+<p class="small text-muted mt-2">At booking, the rate comes from the customer's active contract. The most specific line wins: exact route, then "from any", "to any", and "any to any". Bookings below the tariff are listed in Reports → GRs booked below tariff.</p>
+<%- include('../partials/footer') %>

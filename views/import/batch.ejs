@@ -1,0 +1,12 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= t.label %> — <%= b.filename %></h1><a class="btn btn-sm btn-outline-secondary" href="/import">Back</a></div>
+<div class="row g-3 mb-3"><div class="col-auto"><div class="card stat"><div class="l">Rows ready</div><div class="v text-success"><%= b.ok %></div></div></div><div class="col-auto"><div class="card stat"><div class="l">Rows with problems</div><div class="v <%= b.bad ? 'text-danger' : '' %>"><%= b.bad %></div></div></div>
+<div class="col"><% if (b.status === 'PREVIEW') { %><form method="post" action="/import/batch/<%= b.id %>/commit" class="d-flex gap-2 align-items-center"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<% if (b.bad) { %><label class="form-check small"><input type="checkbox" class="form-check-input" name="skip_bad" value="1"> Import only the <%= b.ok %> good rows</label><% } %>
+<button class="btn btn-success" <%= b.ok ? '' : 'disabled' %>>Import now</button></form>
+<form method="post" action="/import/batch/<%= b.id %>/discard" class="mt-2"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link text-danger p-0">Discard this file</button></form>
+<% } else { %><div class="alert alert-secondary mb-0"><%= b.status === 'DONE' ? 'Imported: ' + b.result : 'Discarded.' %></div><% } %></div></div>
+<div class="card"><div class="table-responsive" style="max-height:70vh"><table class="table table-sm mb-0 small"><thead class="sticky-top bg-white"><tr><th>Line</th><th>Problems</th><% t.cols.forEach(c => { %><th><%= c[1] %></th><% }) %></tr></thead><tbody>
+<% b.rows.forEach(r => { %><tr class="<%= r.errors.length ? 'table-danger' : '' %>"><td><%= r.line %></td><td><%= r.errors.join('; ') || '✓' %></td><% t.cols.forEach(c => { %><td><%= r.raw[c[0]] %></td><% }) %></tr><% }) %>
+</tbody></table></div></div>
+<%- include('../partials/footer') %>

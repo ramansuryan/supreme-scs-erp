@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Profit & loss <span class="text-muted fs-6"><%= h.fmtDate(from) %> to <%= h.fmtDate(to) %></span></h1>
+<form class="d-flex gap-1 no-print flex-wrap"><input type="date" class="form-control form-control-sm w-auto" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm w-auto" name="to" value="<%= to %>">
+<select class="form-select form-select-sm w-auto" name="branch"><option value="">All branches</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= branch === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+<button class="btn btn-sm btn-outline-secondary">Show</button><a class="btn btn-sm btn-outline-primary" href="?from=<%= from %>&to=<%= to %>&view=branches">Branch-wise</a><button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button></form></div>
+<% if (branchWise) { %>
+<div class="card"><div class="card-header">Branch-wise profit & loss</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Branch</th><th class="num">Freight & direct income</th><th class="num">Lorry hire & direct exp.</th><th class="num">Gross profit</th><th class="num">Indirect income</th><th class="num">Indirect expenses</th><th class="num">Net profit</th></tr></thead><tbody>
+<% branchWise.forEach(b => { %><tr><td><a href="?from=<%= from %>&to=<%= to %>&branch=<%= b.id %>"><%= b.name %></a></td><td class="num"><%= h.money(b.tdi) %></td><td class="num"><%= h.money(b.tde) %></td><td class="num"><%= h.money(b.gross) %></td><td class="num"><%= h.money(b.tii) %></td><td class="num"><%= h.money(b.tie) %></td><td class="num fw-bold <%= b.net < 0 ? 'text-danger' : 'text-success' %>"><%= h.money(b.net) %></td></tr><% }) %>
+<tr class="fw-bold"><td>Total</td><td class="num"><%= h.money(p.tdi) %></td><td class="num"><%= h.money(p.tde) %></td><td class="num"><%= h.money(p.gross) %></td><td class="num"><%= h.money(p.tii) %></td><td class="num"><%= h.money(p.tie) %></td><td class="num"><%= h.money(p.net) %></td></tr>
+</tbody></table></div></div>
+<p class="small text-muted">Income and expenses are assigned to the branch that booked them: freight to the billing or collecting branch, lorry hire to the despatching branch, expenses to the branch that incurred them.</p>
+<% } else { %>
+<div class="row g-3">
+<% const side = (title, groups) => { %><div class="col-lg-6"><div class="card h-100"><div class="card-header"><%= title %></div><table class="table table-sm mb-0">
+<% groups.forEach(([label, rows, total]) => { %><tr class="table-light fw-semibold"><td><%= label %></td><td class="num"><%= h.money(total) %></td></tr>
+<% rows.forEach(a => { %><tr><td class="ps-4"><a href="/accounts/ledger/<%= a.id %>?from=<%= from %>&to=<%= to %>"><%= a.name %></a></td><td class="num"><%= h.money(a.amt) %></td></tr><% }) %><% }) %>
+</table></div></div><% }; %>
+<% side('Expenses', [['Direct expenses', p.de, p.tde], ['Indirect expenses', p.ie, p.tie]]) %>
+<% side('Income', [['Direct incomes', p.di, p.tdi], ['Indirect incomes', p.ii, p.tii]]) %>
+</div>
+<div class="card mt-3"><table class="table table-sm mb-0 fs-6">
+<tr><td>Gross profit (direct income − direct expenses)</td><td class="num fw-semibold"><%= h.money(p.gross) %></td></tr>
+<tr><td>Add indirect income</td><td class="num"><%= h.money(p.tii) %></td></tr><tr><td>Less indirect expenses</td><td class="num"><%= h.money(p.tie) %></td></tr>
+<tr class="fw-bold <%= p.net < 0 ? 'text-danger' : 'text-success' %>"><td>Net <%= p.net < 0 ? 'loss' : 'profit' %></td><td class="num">₹ <%= h.money(Math.abs(p.net)) %></td></tr></table></div>
+<% } %>
+<%- include('../partials/footer') %>

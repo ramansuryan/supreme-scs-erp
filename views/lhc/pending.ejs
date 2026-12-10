@@ -1,0 +1,50 @@
+<%- include('../partials/header') %>
+<% const exportQuery = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&mode=${encodeURIComponent(mode)}&q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}&vehicle=${encodeURIComponent(vehicle)}&branch=${encodeURIComponent(branch)}${types.map(t => `&type=${encodeURIComponent(t)}`).join('')}`; %>
+<div class="legacy-module-screen">
+  <div class="legacy-module-titlebar"><strong>THC - TRUCK HIRE CONTRACT</strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-module-tabs"><a href="/lhc">Search</a><a href="/lhc/pending" class="active">Pending Manifest</a><a href="/lhc/new">Entry</a><a href="/lhc?status=CANCELLED">Cancelled List</a></div>
+  <div class="legacy-module-content">
+    <form class="legacy-manifest-filter legacy-lhc-pending-filter" method="get" action="/lhc/pending">
+      <label>Branch<% if (branchList.length) { %><select name="branch"><option value="">ALL</option><% branchList.forEach(b => { %><option value="<%= b.id %>" <%= String(branch || '') === String(b.id) ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+        <% } else { %><input value="<%= workingBranch.name %>" readonly><% } %></label>
+      <label>Vehicle #<input name="vehicle" value="<%= vehicle %>"></label>
+      <label>From Date<input type="date" name="from" value="<%= from %>" required></label>
+      <label>To Date<input type="date" name="to" value="<%= to %>" required></label>
+      <label>Vendor<select name="vendor"><option value="">All vendors</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= String(vendor || '') === String(v.id) ? 'selected' : '' %>><%= v.name %></option><% }) %></select></label>
+      <label>Mode Type<select name="mode"><option value="">All</option><% modes.forEach(m => { %><option <%= mode === m ? 'selected' : '' %>><%= m %></option><% }) %></select></label>
+      <div class="legacy-lhc-type-filter"><b>Manifest Type</b><div>
+        <% manifestTypes.forEach(t => { %><label><input type="checkbox" name="type" value="<%= t %>" <%= types.includes(t) ? 'checked' : '' %>><%= t %></label><% }) %>
+      </div></div>
+      <label>Search<input name="q" value="<%= q %>" placeholder="Manifest / driver"></label>
+      <button class="legacy-blue-button" type="submit">SHOW PENDING MANIFEST</button>
+    </form>
+    <div class="legacy-table-toolbar"><a class="legacy-blue-button" href="/lhc/pending/export?<%= exportQuery %>">Export to Excel</a>
+      <label>Search <input type="search" data-legacy-search placeholder="search..."></label></div>
+    <div class="legacy-table-scroll" data-legacy-register>
+      <table class="legacy-data-table"><thead><tr>
+        <th>S#</th><th>Manifest #</th><th>Manifest Date</th><th>Manifest Type</th><th>Mode Name</th><th>To Station</th>
+        <th>Arrival At</th><th>Driver Name</th><th>Driver Tel #</th><th>No Of GR</th><th>Pkgs</th><th>Vehicle #</th><th>Vendor</th><th>Action</th>
+      </tr></thead><tbody>
+      <% rows.forEach((m, i) => { let details = {}; try { details = JSON.parse(m.metadata_json || '{}'); } catch (e) { details = {}; } %>
+        <tr data-legacy-row>
+          <td><%= i + 1 %></td><td><%= m.manifest_no %></td><td><%= h.fmtDate(m.manifest_date) %></td>
+          <td><%= details.manifest_type || '' %></td><td><%= m.mode_type || '' %></td><td><%= m.to_name %></td>
+          <td><%= details.estimated_arrival_date ? `${h.fmtDate(details.estimated_arrival_date)} ${details.estimated_arrival_time || ''}` : '' %></td>
+          <td><%= m.driver_name || '' %></td><td><%= m.driver_phone || '' %></td><td><%= m.gr_count %></td><td><%= m.pkgs %></td>
+          <td><%= m.vehicle_no || '' %></td><td><%= m.vendor_name || '' %></td>
+          <td><a class="legacy-blue-button" href="/lhc/new?manifest_id=<%= m.id %>">PROCEED</a></td>
+        </tr>
+      <% }) %></tbody></table>
+      <div class="legacy-register-empty" data-legacy-empty <%= rows.length ? 'hidden' : '' %>>No pending manifests.</div>
+    </div>
+    <div class="legacy-module-pager"><button type="button" data-legacy-prev>◀</button><span data-legacy-page>1</span><button type="button" data-legacy-next>▶</button>
+      <label><select data-legacy-page-size><option>10</option><option>25</option><option>50</option></select> items per page</label>
+      <span data-legacy-count><%= rows.length %> items</span></div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

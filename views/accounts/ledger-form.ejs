@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1><a class="btn btn-sm btn-outline-secondary" href="/accounts/ledgers">Back</a></div>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<% const locked = row.id && (row.system_key || ['CUSTOMER','VENDOR'].includes(row.kind) || (row.kind === 'CASH' && row.branch_id)); %>
+<div class="card" style="max-width:760px"><div class="card-body">
+<form method="post" action="/accounts/ledgers/<%= row.id ? row.id + '/edit' : 'new' %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="row g-3">
+  <div class="col-md-8"><label class="form-label req">Ledger name</label><input class="form-control form-control-sm" name="name" value="<%= row.name || '' %>" required></div>
+  <div class="col-md-4"><label class="form-label">Code</label><input class="form-control form-control-sm" name="code" value="<%= row.code || '' %>"></div>
+  <div class="col-md-6"><label class="form-label req">Group</label><select class="form-select form-select-sm" name="group_id" <%= locked ? 'disabled' : '' %>><% groups.forEach(g => { %><option value="<%= g.id %>" <%= row.group_id == g.id ? 'selected' : '' %>><%= g.name %> (<%= g.nature.toLowerCase() %>)</option><% }) %></select></div>
+  <div class="col-md-6"><label class="form-label">Type</label><select class="form-select form-select-sm" name="kind" <%= locked ? 'disabled' : '' %>><% [['GENERAL','General'],['CASH','Cash'],['BANK','Bank']].forEach(([k,l]) => { %><option value="<%= k %>" <%= row.kind === k ? 'selected' : '' %>><%= l %></option><% }) %><% if (['CUSTOMER','VENDOR'].includes(row.kind)) { %><option selected><%= row.kind %></option><% } %></select></div>
+  <div class="col-md-4"><label class="form-label">Opening balance ₹ (as on go-live)</label><input type="number" step="any" min="0" class="form-control form-control-sm" name="opening" value="<%= Math.abs(row.opening || 0) || '' %>"></div>
+  <div class="col-md-2"><label class="form-label">Dr / Cr</label><select class="form-select form-select-sm" name="opening_side"><option <%= (row.opening || 0) >= 0 ? 'selected' : '' %>>Dr</option><option <%= (row.opening || 0) < 0 ? 'selected' : '' %>>Cr</option></select></div>
+  <div class="col-md-6"><label class="form-label">Branch (for cash ledgers)</label><select class="form-select form-select-sm" name="branch_id" <%= locked ? 'disabled' : '' %>><option value="">—</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= row.branch_id == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+  <div class="col-md-4"><label class="form-label">Bank account no. <span class="text-muted small">(bank ledgers)</span></label><input class="form-control form-control-sm" name="bank_ac_no" inputmode="numeric" value="<%= row.bank_ac_no || '' %>"></div>
+  <div class="col-md-4"><label class="form-label">IFSC</label><input class="form-control form-control-sm text-uppercase" name="bank_ifsc" value="<%= row.bank_ifsc || '' %>"></div>
+  <div class="col-md-4"><label class="form-label">Bank branch</label><input class="form-control form-control-sm" name="bank_branch" value="<%= row.bank_branch || '' %>"></div>
+  <div class="col-md-6"><label class="form-label">GSTIN</label><input class="form-control form-control-sm" name="gstin" value="<%= row.gstin || '' %>"></div>
+  <% if (row.id && !row.system_key) { %><div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" id="act" <%= row.active ? 'checked' : '' %>><label class="form-check-label" for="act">Active</label></div></div><% } else { %><input type="hidden" name="active" value="1"><% } %>
+</div>
+<p class="small text-muted mt-3 mb-0">Assets and expenses normally have a Dr opening, liabilities, capital and income a Cr opening. The trial balance shows any difference between total Dr and Cr openings.</p>
+<button class="btn btn-primary mt-3">Save</button></form></div></div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,22 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Audit trail (edit log)</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-success" href="/audit/verify"><i class="bi bi-shield-check"></i> Check integrity</a><a class="btn btn-sm btn-outline-secondary" href="/audit/activity">Logins & activity</a></div></div>
+<div class="alert alert-secondary small">Always on, cannot be switched off (Rule 3(1), Companies (Accounts) Rules, 2014). Every addition, change and deletion in the books, masters and settings is recorded with date and time (IST), user, IP address, screen, and the old and new value of each field. Entries cannot be edited or deleted, and each is chained to the previous one by a SHA-256 hash. <%= total.n %> entries since <%= total.first || '—' %>.</div>
+<form class="card card-body mb-3 row g-2 flex-row small no-print">
+<div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= q.from || '' %>"></div>
+<div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= q.to || '' %>"></div>
+<div class="col-md-2"><label class="form-label">User</label><select class="form-select form-select-sm" name="user"><option value="">All</option><% users.forEach(u => { %><option <%= q.user === u ? 'selected' : '' %>><%= u %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">Record type</label><select class="form-select form-select-sm" name="tbl"><option value="">All</option><% tbls.forEach(t => { %><option value="<%= t %>" <%= q.tbl === t ? 'selected' : '' %>><%= LABEL[t] || t %></option><% }) %></select></div>
+<div class="col-md-1"><label class="form-label">Change</label><select class="form-select form-select-sm" name="action"><option value="">All</option><% ['INSERT','UPDATE','DELETE'].forEach(a => { %><option <%= q.action === a ? 'selected' : '' %>><%= a %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label">Document no.</label><input class="form-control form-control-sm" name="ref" value="<%= q.ref || '' %>" placeholder="GR / bill / MR / voucher…"></div>
+<div class="col-md-1 d-flex align-items-end gap-1"><button class="btn btn-sm btn-primary">Show</button></div>
+<div class="col-12"><label class="form-check-label"><input type="checkbox" class="form-check-input" name="all" value="1" <%= q.all ? 'checked' : '' %>> include system entries and document numbering</label>
+<a class="ms-3" href="/audit?<%= new URLSearchParams({ ...q, format: 'csv' }).toString() %>">Download CSV (all matching, field by field)</a></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-top"><thead><tr><th>#</th><th>Date & time</th><th>User</th><th>Record</th><th>Change</th><th>Field: old → new</th><th>Screen / IP</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td class="text-muted"><%= r.id %></td><td class="text-nowrap"><%= r.at.replace(' IST', '') %></td><td><%= r.username || '' %></td>
+<td><%= LABEL[r.tbl] || r.tbl %><div><b><a href="/audit?ref=<%= encodeURIComponent(r.doc_ref || '') %>"><%= r.doc_ref || '' %></a></b></div></td>
+<td><span class="badge text-bg-<%= { INSERT: 'success', UPDATE: 'warning', DELETE: 'danger' }[r.action] || 'secondary' %>"><%= { INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted' }[r.action] || r.action %></span></td>
+<td style="max-width:520px"><% r.changes.slice(0, r.action === 'UPDATE' ? 50 : 8).forEach(c => { %><div><span class="text-muted"><%= c.field %>:</span> <% if (r.action === 'UPDATE') { %><del class="text-danger"><%= fmt(c.old) %></del> → <span class="text-success"><%= fmt(c.new) %></span><% } else { %><%= fmt(r.action === 'DELETE' ? c.old : c.new) %><% } %></div><% }) %><% if (r.action !== 'UPDATE' && r.changes.length > 8) { %><div class="text-muted">… <%= r.changes.length - 8 %> more fields (in CSV)</div><% } %></td>
+<td class="text-muted"><%= r.path %><div><%= r.ip || '' %></div></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="7" class="text-center text-muted py-4">No entries.</td></tr><% } %></tbody></table></div>
+<% if (rows.length === 300) { %><div class="card-footer small text-muted">Showing the latest 300. Narrow the filter or download the CSV for all.</div><% } %></div>
+<%- include('../partials/footer') %>

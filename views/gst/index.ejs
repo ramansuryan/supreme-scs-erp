@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>GST</h1></div>
+<%- include('_nav') %>
+<% if (regs.some(r => r.gstin === 'GSTIN-NOT-SET')) { %><div class="alert alert-warning">Some branches have no GSTIN. Add the company GSTIN in <a href="/settings">Company Settings</a>, and the GSTIN of each other state's registration in <a href="/masters/branches">Branches</a>. Returns are prepared separately for each GSTIN.</div><% } %>
+<p class="small text-muted">GSTR-1 is due on the 11th and GSTR-3B on the 20th of the next month (monthly filers). Once you file on the GST portal, record the ARN on the return's page here to mark it filed.</p>
+<% cal.forEach(r => { %>
+<div class="card mb-3"><div class="card-header d-flex justify-content-between flex-wrap"><span><b><%= r.gstin %></b> · <%= r.state %></span><span class="small text-muted">Branches: <%= r.branchNames.join(', ') %></span></div>
+<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Month</th><th>GSTR-1 (due)</th><th>GSTR-3B (due)</th><th>Tax set-off & payment</th><th></th></tr></thead><tbody>
+<% r.months.forEach(m => { %><tr><td><%= m.label %></td>
+<td><%- m.g1 ? '<span class="text-success">Filed ' + h.fmtDate(m.g1) + '</span>' : `<span class="${t > m.g1due ? 'text-danger fw-semibold' : ''}">Pending · due ${h.fmtDate(m.g1due)}</span>` %></td>
+<td><%- m.g3 ? '<span class="text-success">Filed ' + h.fmtDate(m.g3) + '</span>' : `<span class="${t > m.g3due ? 'text-danger fw-semibold' : ''}">Pending · due ${h.fmtDate(m.g3due)}</span>` %></td>
+<td><%= m.paid ? 'Posted' : '—' %></td>
+<td class="text-nowrap"><a href="/gst/gstr1?gstin=<%= encodeURIComponent(r.gstin) %>&period=<%= m.p %>">GSTR-1</a> · <a href="/gst/gstr3b?gstin=<%= encodeURIComponent(r.gstin) %>&period=<%= m.p %>">GSTR-3B</a></td></tr><% }) %>
+</tbody></table></div></div><% }) %>
+<p class="small text-muted">GSTR-3 is not filed. The GSTN suspended it, and GSTR-1 plus GSTR-3B are the monthly returns. Quarterly (QRMP) filers have different due dates. Ask your CA if you are on QRMP.</p>
+<%- include('../partials/footer') %>

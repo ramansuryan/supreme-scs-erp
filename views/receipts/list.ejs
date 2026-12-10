@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Money Receipts</h1><% if (can('receipts')) { %><a class="btn btn-sm btn-primary" href="/receipts/new"><i class="bi bi-plus"></i> New receipt</a><% } %></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="row g-2 align-items-end">
+<div class="col-md-4"><label class="form-label">Customer</label><select class="form-select form-select-sm" name="customer_id"><option value="">All</option><% customers.forEach(c => { %><option value="<%= c.id %>" <%= customer_id == c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
+<div class="col-md-3"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"></div>
+<div class="col-md-3"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"></div>
+<div class="col-md-2"><button class="btn btn-sm btn-secondary w-100">Filter</button></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>MR no.</th><th>Date</th><th>Customer</th><th>Mode</th><th>Ref</th><th class="num">Amount</th><th class="num">TDS</th><th class="num">Deduction</th><th class="num">On account</th><th>Status</th></tr></thead>
+<tbody><% rows.forEach(m => { %><tr><td><a href="/receipts/<%= m.id %>"><%= m.mr_no %></a></td><td><%= h.fmtDate(m.mr_date) %></td><td><%= m.customer_name %></td><td><%= m.mode %></td><td><%= m.ref_no || '' %></td>
+<td class="num"><%= h.money(m.amount) %></td><td class="num"><%= h.money(m.tds_amount) %></td><td class="num"><%= h.money(m.deduction) %></td><td class="num"><%= h.money(m.unallocated) %></td><td><%- m.cancelled ? '<span class="badge text-bg-dark">Cancelled</span>' : '' %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="10" class="text-center text-muted py-4">No receipts.</td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

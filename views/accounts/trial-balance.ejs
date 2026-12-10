@@ -1,0 +1,9 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Trial balance as on <%= h.fmtDate(asof) %></h1><div class="d-flex gap-2 no-print"><form class="d-flex gap-1"><input type="date" class="form-control form-control-sm" name="asof" value="<%= asof %>"><button class="btn btn-sm btn-outline-secondary">Show</button></form>
+<a class="btn btn-sm btn-outline-success" href="?asof=<%= asof %>&format=csv">CSV</a><button class="btn btn-sm btn-outline-secondary" data-print>Print</button></div></div>
+<% if (Math.abs(diff) >= 0.01) { %><div class="alert alert-warning">Debit and credit differ by ₹ <%= h.money(Math.abs(diff)) %>. This comes from opening balances that don't match. Check the ledger openings.</div><% } %>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Particulars</th><th class="num">Debit ₹</th><th class="num">Credit ₹</th></tr></thead><tbody>
+<% byGroup.forEach(g => { %><tr class="table-light fw-semibold"><td><%= g.name %></td><td class="num"><%= g.bal > 0 ? h.money(g.bal) : '' %></td><td class="num"><%= g.bal < 0 ? h.money(-g.bal) : '' %></td></tr>
+<% g.rows.forEach(a => { %><tr><td class="ps-4"><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a></td><td class="num"><%= a.bal > 0 ? h.money(a.bal) : '' %></td><td class="num"><%= a.bal < 0 ? h.money(-a.bal) : '' %></td></tr><% }) %><% }) %>
+<tr class="fw-bold border-top"><td>Total</td><td class="num"><%= h.money(dr) %></td><td class="num"><%= h.money(cr) %></td></tr></tbody></table></div></div>
+<%- include('../partials/footer') %>

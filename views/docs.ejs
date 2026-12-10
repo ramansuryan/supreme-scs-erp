@@ -1,0 +1,11 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1><i class="bi bi-paperclip"></i> <%= o.title %></h1><a class="btn btn-sm btn-outline-secondary" href="<%= o.back %>">Back</a></div>
+<p class="text-muted small"><%= o.sub %></p>
+<div class="card mb-3"><table class="table table-sm mb-0 align-middle"><thead><tr><th>Document</th><th>Size</th><th>Attached by</th><th></th></tr></thead><tbody>
+<% files.forEach(f => { %><tr><td><a href="/docs/file/<%= f.id %>" target="_blank"><i class="bi bi-file-earmark<%= /pdf/.test(f.mime || '') ? '-pdf' : /image/.test(f.mime || '') ? '-image' : '' %>"></i> <%= f.original_name %></a></td><td class="small"><%= Math.ceil(f.size / 1024) %> KB</td><td class="small"><%= f.user_name || '' %> · <%= f.uploaded_at %></td>
+<td class="text-end"><% if (o.canRemove) { %><form method="post" action="/docs/file/<%= f.id %>/remove" class="d-inline-flex gap-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="reason" placeholder="Reason to remove" required><button class="btn btn-sm btn-outline-danger">Remove</button></form><% } %></td></tr><% }) %>
+<% if (!files.length) { %><tr><td colspan="4" class="text-muted">No documents attached yet.</td></tr><% } %></tbody></table></div>
+<% if (o.canAdd) { %><div class="card"><div class="card-header">Attach more</div><div class="card-body">
+<form method="post" action="/docs/<%= entity %>/<%= id %>?_csrf=<%= csrf %>" enctype="multipart/form-data" class="d-flex gap-2"><input type="file" class="form-control form-control-sm" name="docs" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xls,.docx,.doc,.csv,.txt,.eml" required><button class="btn btn-sm btn-primary">Attach</button></form>
+<div class="small text-muted mt-1">PDF, photo (JPG/PNG), Excel or Word, up to 10 MB each. Every attachment and removal is recorded in the audit trail.</div></div></div><% } %>
+<%- include('partials/footer') %>

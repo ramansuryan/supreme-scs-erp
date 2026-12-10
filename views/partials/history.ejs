@@ -1,0 +1,1 @@
+<% if (can('audit') && ref) { %><a class="btn btn-sm btn-link text-muted fs-6 no-print" href="/audit?ref=<%= encodeURIComponent(ref) %>&all=1" title="Audit trail of this document"><i class="bi bi-clock-history"></i> History</a><% } %>

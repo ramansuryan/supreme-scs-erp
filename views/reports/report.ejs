@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= rep.title %></h1>
+<div class="d-flex gap-2 no-print"><a class="btn btn-sm btn-outline-success" href="/reports/<%= key %>?<%= query %><%= query ? '&' : '' %>format=csv"><i class="bi bi-file-earmark-spreadsheet"></i> Download CSV / Excel</a><button class="btn btn-sm btn-outline-secondary" data-print><i class="bi bi-printer"></i> Print</button></div></div>
+<form class="card card-body mb-3 py-2 no-print" method="get"><div class="row g-2 align-items-end">
+<% if (rep.filters.includes('dates')) { %><div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= f.from %>"></div><div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= f.to %>"></div><% } %>
+<% if (rep.filters.includes('asof')) { %><div class="col-md-2"><label class="form-label">As of</label><input type="date" class="form-control form-control-sm" name="asof" value="<%= f.asof %>"></div><% } %>
+<% if (rep.filters.includes('branch') && allBranches) { %><div class="col-md-2"><label class="form-label">Branch</label><select class="form-select form-select-sm" name="branch"><option value="">All</option><% allBranchList.forEach(b => { %><option value="<%= b.id %>" <%= f.branch == b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div><% } %>
+<% if (rep.filters.includes('customer')) { %><div class="col-md-3"><label class="form-label">Customer</label><select class="form-select form-select-sm" name="customer"><option value="">All</option><% customers.forEach(c => { %><option value="<%= c.id %>" <%= f.customer == c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div><% } %>
+<% if (rep.filters.includes('vendor')) { %><div class="col-md-3"><label class="form-label">Vendor</label><select class="form-select form-select-sm" name="vendor"><option value="">All</option><% vendors.forEach(c => { %><option value="<%= c.id %>" <%= f.vendor == c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div><% } %>
+<% if (rep.filters.includes('payment')) { %><div class="col-md-1"><label class="form-label">Pay</label><select class="form-select form-select-sm" name="payment"><option value="">All</option><% ['TBB','PAID','TOPAY'].forEach(p => { %><option <%= f.payment === p ? 'selected' : '' %>><%= p %></option><% }) %></select></div><% } %>
+<div class="col-md-1"><button class="btn btn-sm btn-secondary w-100">Show</button></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover table-bordered mb-0">
+<thead><tr><% out.columns.forEach(c => { %><th class="<%= ['money','num'].includes(c.type) ? 'num' : '' %>"><%= c.label %></th><% }) %></tr></thead>
+<tbody><% out.rows.forEach(r => { %><tr><% out.columns.forEach(c => { const v = r[c.key]; %>
+<td class="<%= ['money','num'].includes(c.type) ? 'num' : '' %>"><% if (c.type === 'link') { %><a href="<%= c.href(r) %>"><%= v %></a><% } else if (c.type === 'money') { %><%= h.money(v) %><% } else if (c.type === 'date') { %><%= h.fmtDate(v) %><% } else if (c.type === 'num') { %><%= v === null || v === undefined ? '' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) %><% } else { %><%= v ?? '' %><% } %></td>
+<% }) %></tr><% }) %>
+<% if (!out.rows.length) { %><tr><td colspan="<%= out.columns.length %>" class="text-center text-muted py-4">No data for these filters.</td></tr><% } %></tbody>
+<% if (out.rows.length && Object.keys(totals).length) { %><tfoot class="fw-bold"><tr><% out.columns.forEach((c, i) => { %><td class="num"><%= i === 0 ? 'Total (' + out.rows.length + ')' : (c.key in totals ? (c.type === 'money' ? h.money(totals[c.key]) : Number(totals[c.key]).toLocaleString('en-IN', { maximumFractionDigits: 2 })) : '') %></td><% }) %></tr></tfoot><% } %>
+</table></div></div>
+<%- include('../partials/footer') %>

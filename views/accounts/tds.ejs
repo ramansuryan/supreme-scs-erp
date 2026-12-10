@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS <span class="text-muted fs-6"><%= h.fmtDate(from) %> to <%= h.fmtDate(to) %></span></h1><form class="d-flex gap-1 no-print"><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"><button class="btn btn-sm btn-outline-secondary">Show</button></form></div>
+<div class="row g-3">
+<div class="col-lg-6"><div class="card h-100"><div class="card-header d-flex justify-content-between"><span>TDS deducted from lorry owners (194C) — to deposit</span><a href="/accounts/ledger/<%= tdsAcc %>">Ledger: ₹ <%= h.money(payBal) %> unpaid</a></div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Vendor</th><th>PAN</th><th class="num">Challans</th><th class="num">Hire</th><th class="num">TDS</th></tr></thead><tbody>
+<% payable.forEach(r => { %><tr><td><%= r.name %></td><td class="<%= r.pan ? '' : 'text-danger' %>"><%= r.pan || 'PAN missing' %></td><td class="num"><%= r.n %></td><td class="num"><%= h.money(r.base) %></td><td class="num"><%= h.money(r.tds) %></td></tr><% }) %>
+<% if (!payable.length) { %><tr><td colspan="5" class="text-muted text-center py-3">None.</td></tr><% } else { %><tr class="fw-bold"><td colspan="4">Total</td><td class="num"><%= h.money(payable.reduce((s, r) => s + r.tds, 0)) %></td></tr><% } %></tbody></table></div>
+<div class="card-body small text-muted">When you deposit the TDS challan, make a payment voucher: debit "TDS Payable u/s 194C", credit the bank.</div></div></div>
+<div class="col-lg-6"><div class="card h-100"><div class="card-header d-flex justify-content-between"><span>TDS deducted by customers — to claim (26AS)</span><a href="/accounts/ledger/<%= recAcc %>">Ledger: ₹ <%= h.money(recBal) %></a></div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Customer</th><th>Receipts</th><th class="num">Received</th><th class="num">TDS</th></tr></thead><tbody>
+<% receivable.forEach(r => { %><tr><td><%= r.name %></td><td><%= r.n %></td><td class="num"><%= h.money(r.received) %></td><td class="num"><%= h.money(r.tds) %></td></tr><% }) %>
+<% if (!receivable.length) { %><tr><td colspan="4" class="text-muted text-center py-3">None.</td></tr><% } %></tbody></table></div>
+<div class="card-body small text-muted">Match these with Form 26AS before filing the income-tax return.</div></div></div></div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>New delivery run sheet — <%= workingBranch.name %></h1></div>
+<form method="post" action="/drs/new"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card card-body mb-3"><div class="row g-2">
+  <div class="col-md-2"><label class="form-label">Date</label><input type="date" class="form-control form-control-sm" name="drs_date" value="<%= today %>"></div>
+  <div class="col-md-3"><label class="form-label">Vehicle no.</label><input class="form-control form-control-sm" name="vehicle_no"></div>
+  <div class="col-md-3"><label class="form-label">Delivery person</label><input class="form-control form-control-sm" name="delivery_person"></div>
+  <div class="col-md-4"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks"></div>
+</div></div>
+<div class="card"><div class="card-header">GRs in godown (<%= pending.length %>) · selected <b data-count="d">0</b>, pkgs <b data-sum-of="d" data-key="pkgs">0</b></div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="d"></th><th>GR no.</th><th>From</th><th>Consignee</th><th>Address</th><th>Phone</th><th class="num">Pkgs</th><th>Pay</th><th class="num">To-pay ₹</th></tr></thead>
+<tbody><% pending.forEach(g => { %><tr><td><input type="checkbox" class="form-check-input" name="gr_ids" value="<%= g.id %>" data-group="d" data-pkgs="<%= g.packages %>"></td><td><%= g.gr_no %></td><td><%= g.origin_name %></td><td><%= g.consignee_name %></td><td class="small"><%= g.consignee_address || '' %></td><td><%= g.consignee_phone || '' %></td><td class="num"><%= g.packages %></td><td><%= g.payment_type %></td><td class="num"><%= g.payment_type === 'TOPAY' ? h.money(g.total) : '' %></td></tr><% }) %>
+<% if (!pending.length) { %><tr><td colspan="9" class="text-center text-muted py-4">No GRs waiting for delivery.</td></tr><% } %></tbody></table></div></div>
+<button class="btn btn-primary mt-3">Create DRS</button></form>
+<%- include('../partials/footer') %>

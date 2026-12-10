@@ -1,0 +1,49 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>GSTR-2B reconciliation · <%= label %></h1><%- include('_pick') %></div>
+<%- include('_nav') %>
+<div class="row g-3 mb-3">
+<div class="col-lg-5"><div class="card h-100"><div class="card-header">Import GSTR-2B from the GST portal</div><div class="card-body">
+<form method="post" action="/gst/2b/upload?_csrf=<%= csrf %>" enctype="multipart/form-data" class="d-flex flex-column gap-2">
+<input type="hidden" name="gstin" value="<%= gstin %>"><input type="hidden" name="period" value="<%= period %>">
+<input type="file" class="form-control form-control-sm" name="file" accept=".xlsx,.json,.csv" required>
+<button class="btn btn-sm btn-primary align-self-start">Upload for <%= gstin %> · <%= label %></button></form>
+<p class="small text-muted mt-2 mb-0">On the portal go to Returns → GSTR-2B → this month → <b>Download Excel</b> (or JSON). Upload it here. Uploading again replaces the month and keeps your decisions. No portal file? Use the <a href="/gst/2b/template.csv">CSV template</a>.</p>
+</div></div></div>
+<div class="col-lg-7"><div class="row g-2">
+<% [['Invoices in 2B', recon.totals.lines, null], ['ITC in 2B', recon.totals.itc2b, 'money'], ['ITC in books (this month)', books.igst + books.cgst + books.sgst, 'money'], ['On portal, not booked', recon.totals.notBooked, 'money', recon.notBooked.length], ['Kept aside (not received)', recon.totals.deferred, 'money', recon.deferred.length], ['Booked, not in 2B', recon.totals.notIn2B, 'money', recon.notIn2B.length]].forEach(([l, v, t, n]) => { %>
+<div class="col-6 col-md-4"><div class="card stat h-100"><div class="l"><%= l %></div><div class="v fs-5"><%= t ? '₹ ' + h.money(v) : v %></div><% if (n != null) { %><div class="small text-muted"><%= n %> invoices</div><% } %></div></div><% }) %>
+</div></div></div>
+
+<div class="card mb-3" id="notbooked"><div class="card-header">On the portal but not booked in the ERP — <%= recon.notBooked.length %></div><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>Supplier</th><th>Invoice</th><th>Date</th><th class="num">Taxable</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th><th>What to do</th></tr></thead><tbody>
+<% recon.notBooked.forEach(l => { %><tr><td><%= l.supplier_name %><div class="small text-muted"><%= l.supplier_gstin %></div></td><td><%= l.inv_no %></td><td><%= h.fmtDate(l.inv_date) %></td><td class="num"><%= h.money(l.taxable) %></td><td class="num"><%= h.money(l.igst) %></td><td class="num"><%= h.money(l.cgst) %></td><td class="num"><%= h.money(l.sgst) %></td>
+<td class="text-nowrap"><a class="btn btn-sm btn-primary" href="/gst/2b/<%= l.id %>/book">Book bill now</a>
+<form method="post" action="/gst/2b/<%= l.id %>/action" class="d-inline-flex gap-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="DEFER"><input class="form-control form-control-sm" style="width:150px" name="note" placeholder="Reason, e.g. bill not received"><button class="btn btn-sm btn-outline-secondary">Keep aside</button></form></td></tr><% }) %>
+<% if (!recon.notBooked.length) { %><tr><td colspan="8" class="text-muted text-center py-3"><%= recon.totals.lines ? 'Every invoice on the portal is booked or kept aside.' : 'Upload this month’s GSTR-2B to compare.' %></td></tr><% } %></tbody></table></div>
+<div class="card-body small text-muted py-2"><b>Book bill now</b> creates the supplier in the vendor master if it isn't there and opens the bill with the 2B figures filled in. Pick the expense head and submit. <b>Keep aside</b> is for an invoice you haven't received or don't accept yet. It stays listed until you book it.</div></div>
+
+<% if (recon.deferred.length) { %><div class="card mb-3"><div class="card-header">Kept aside — <%= recon.deferred.length %></div><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>Supplier</th><th>Invoice</th><th>Date</th><th class="num">Tax</th><th>Reason</th><th></th></tr></thead><tbody>
+<% recon.deferred.forEach(l => { %><tr><td><%= l.supplier_name %> <span class="small text-muted"><%= l.supplier_gstin %></span></td><td><%= l.inv_no %></td><td><%= h.fmtDate(l.inv_date) %></td><td class="num"><%= h.money(l.tax2b) %></td><td class="small"><%= l.note || '' %> <span class="text-muted"><%= l.action_at %></span></td>
+<td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="/gst/2b/<%= l.id %>/book">Book now</a> <form method="post" action="/gst/2b/<%= l.id %>/action" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link p-0">Move back</button></form></td></tr><% }) %>
+</tbody></table></div></div><% } %>
+
+<div class="card mb-3"><div class="card-header">Booked in the ERP but not in GSTR-2B — <%= recon.notIn2B.length %></div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Supplier</th><th>GSTIN</th><th>Bill no.</th><th>Date</th><th class="num">Taxable</th><th class="num">Tax</th><th>Status</th></tr></thead><tbody>
+<% recon.notIn2B.forEach(b => { %><tr><td><%= b.vendor_name || b.payee || '' %></td><td><%= b.supplier_gstin %></td><td><%= b.bill_no || '(no bill no.)' %></td><td><%= h.fmtDate(b.exp_date) %></td><td class="num"><%= h.money(b.amount) %></td><td class="num"><%= h.money(b.igst + b.cgst + b.sgst) %></td>
+<td class="small"><%= b.otherPeriod ? 'Appears in 2B of ' + b.otherPeriod : (b.bill_no ? 'Supplier has not uploaded it yet' : 'Bill number missing — cannot match') %></td></tr><% }) %>
+<% if (!recon.notIn2B.length) { %><tr><td colspan="7" class="text-muted text-center py-3">None.</td></tr><% } %></tbody></table></div>
+<div class="card-body small text-muted py-2">Input credit can be claimed only when the invoice appears in your GSTR-2B. Follow up with these suppliers to upload their invoices.</div></div>
+
+<% if (recon.mismatch.length) { %><div class="card mb-3 border-warning"><div class="card-header">Amount differs between portal and books — <%= recon.mismatch.length %></div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Supplier</th><th>Invoice</th><th class="num">Taxable 2B</th><th class="num">Taxable books</th><th class="num">Tax 2B</th><th class="num">Tax books</th><th class="num">Difference</th></tr></thead><tbody>
+<% recon.mismatch.forEach(m => { %><tr><td><%= m.supplier_name %></td><td><%= m.inv_no %></td><td class="num"><%= h.money(m.taxable) %></td><td class="num"><%= h.money(m.bill.amount) %></td><td class="num"><%= h.money(m.tax2b) %></td><td class="num"><%= h.money(m.taxBooks) %></td><td class="num text-danger fw-bold"><%= h.money(m.diff) %></td></tr><% }) %></tbody></table></div></div><% } %>
+
+<div class="card mb-3"><div class="card-header">Matched — <%= recon.matched.length %></div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Supplier</th><th>Invoice</th><th>Date</th><th class="num">Taxable</th><th class="num">Tax</th><th>Booked as</th></tr></thead><tbody>
+<% recon.matched.forEach(m => { %><tr><td><%= m.supplier_name %></td><td><%= m.inv_no %></td><td><%= h.fmtDate(m.inv_date) %></td><td class="num"><%= h.money(m.taxable) %></td><td class="num"><%= h.money(m.tax2b) %></td><td class="small"><%= m.bill.exp_no %> · <%= m.bill.head %> · <%= m.bill.status === 'APPROVED' ? 'approved' : 'waiting for approval' %></td></tr><% }) %>
+<% if (!recon.matched.length) { %><tr><td colspan="6" class="text-muted">None yet.</td></tr><% } %></tbody></table></div></div>
+
+<% if (recon.blocked.length) { %><div class="card mb-3"><div class="card-header">Not available as credit in 2B / reverse-charge invoices — <%= recon.blocked.length %></div><table class="table table-sm mb-0"><tbody>
+<% recon.blocked.forEach(l => { %><tr><td><%= l.supplier_name %></td><td><%= l.inv_no %></td><td><%= l.rcm === 'Y' ? 'Reverse charge' : 'ITC not available' %> <%= l.itc_reason || '' %></td><td class="num"><%= h.money(l.tax2b) %></td></tr><% }) %></tbody></table></div><% } %>
+<%- include('../partials/footer') %>

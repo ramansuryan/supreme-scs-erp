@@ -1,0 +1,12 @@
+<%- include('../partials/print-head') %>
+<div class="doc my-3" style="max-width:760px">
+<table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %><br>GSTIN: <%= company.gstin || '' %></td><td class="text-end"><b style="font-size:16px"><%= n.note_type === 'CN' ? 'CREDIT NOTE' : 'DEBIT NOTE' %></b><br>No: <b><%= n.note_no %></b><br>Date: <%= h.fmtDate(n.note_date) %><% if (qr) { %><br><img src="<%= qr %>" alt="QR" width="110"><% } %></td></tr></table>
+<% if (n.irn) { %><p class="small mb-1">IRN: <%= n.irn %> · Ack No: <%= n.ack_no %> · Ack Date: <%= n.ack_date || '' %></p><% } %>
+<table class="mt-2"><tr><td><b>To:</b> <%= n.customer_name %><br>GSTIN: <%= n.gstin || 'Unregistered' %></td><td><%= n.bill_no ? (n.note_type === 'CN' ? 'Against bill ' : 'Ref. bill ') + n.bill_no + ' dated ' + h.fmtDate(n.bill_date) : '' %><br>SAC 996511</td></tr></table>
+<table class="mt-2"><tr><th>Particulars</th><th class="text-end">Amount ₹</th></tr>
+<tr><td><%= REASONS[n.note_type][n.reason_code] %><%= n.reason ? ' — ' + n.reason : '' %></td><td class="text-end"><%= h.money(n.taxable) %></td></tr>
+<tr><td>GST @ <%= n.gst_rate %>% <%= n.gst_paid_by !== 'TRANSPORTER' ? '(payable by recipient under reverse charge)' : '' %></td><td class="text-end"><%= h.money(n.gst_amount) %></td></tr>
+<tr><th>Total</th><th class="text-end">₹ <%= h.money(n.total) %></th></tr></table>
+<p class="mt-2"><b><%= h.amountInWords(n.total) %></b></p>
+<p class="text-end mt-4">For <%= company.name %><br><br>Authorised signatory</p></div>
+<%- include('../partials/print-foot') %>

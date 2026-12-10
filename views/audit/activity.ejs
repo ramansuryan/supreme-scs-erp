@@ -1,0 +1,6 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Logins & activity</h1><a class="btn btn-sm btn-outline-secondary" href="/audit">Audit trail</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr><td class="text-nowrap"><%= r.at || r.created_at %></td><td><%= r.username || '' %></td><td><%= r.action %></td><td><%= r.entity %> <%= r.entity_id || '' %></td><td class="text-muted" style="max-width:600px"><%= (r.details || '').slice(0, 300) %></td></tr><% }) %>
+</tbody></table></div></div>
+<%- include('../partials/footer') %>

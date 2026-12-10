@@ -1,0 +1,36 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <h1><%= m.title %> <span class="text-muted fs-6">(<%= rows.length %>)</span></h1>
+  <div class="d-flex gap-2">
+    <form class="d-flex gap-1" method="get">
+      <input class="form-control form-control-sm" name="q" value="<%= q %>" placeholder="Search">
+      <% if (showInactive) { %><input type="hidden" name="inactive" value="1"><% } %>
+      <button class="btn btn-sm btn-outline-secondary">Search</button>
+    </form>
+    <a class="btn btn-sm btn-outline-secondary" href="?inactive=<%= showInactive ? 0 : 1 %>"><%= showInactive ? 'Hide' : 'Show' %> inactive</a>
+    <% if (m.canEdit) { %><a class="btn btn-sm btn-primary" href="/masters/<%= m.key %>/new"><i class="bi bi-plus"></i> Add <%= m.singular.toLowerCase() %></a><% } %>
+  </div>
+</div>
+<div class="card"><div class="table-responsive">
+<table class="table table-hover table-sm mb-0 align-middle">
+  <thead><tr><% m.columns.forEach(c => { %><th class="<%= c[2] === 'num' ? 'num' : '' %>"><%= c[1] %></th><% }) %><th>Status</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(r => { %>
+    <tr>
+      <% m.columns.forEach((c, i) => { %>
+        <td class="<%= c[2] === 'num' ? 'num' : '' %>"><% if (i === 0) { %><a href="/masters/<%= m.key %>/<%= r.id %>"><%= r[c[0]] %></a><% } else if (c[2] === 'date') { %><%= h.fmtDate(r[c[0]]) %><% } else { %><%= r[c[0]] ?? '' %><% } %></td>
+      <% }) %>
+      <td><span class="badge <%= r.active ? 'text-bg-success' : 'text-bg-secondary' %>"><%= r.active ? 'Active' : 'Inactive' %></span></td>
+      <td class="text-end">
+        <% if (m.canEdit) { %>
+        <form method="post" action="/masters/<%= m.key %>/<%= r.id %>/toggle" class="d-inline" data-confirm="<%= r.active ? 'Deactivate' : 'Activate' %> this record?">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-link btn-sm p-0"><%= r.active ? 'Deactivate' : 'Activate' %></button>
+        </form>
+        <% } %>
+      </td>
+    </tr>
+  <% }) %>
+  <% if (!rows.length) { %><tr><td colspan="<%= m.columns.length + 2 %>" class="text-center text-muted py-4">No records yet.</td></tr><% } %>
+  </tbody>
+</table></div></div>
+<%- include('../partials/footer') %>

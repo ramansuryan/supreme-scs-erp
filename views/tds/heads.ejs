@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS head-wise <span class="text-muted fs-6"><%= h.fmtDate(from) %> to <%= h.fmtDate(to) %></span></h1>
+<form class="d-flex gap-1 no-print"><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"><button class="btn btn-sm btn-outline-secondary">Show</button><a class="btn btn-sm btn-outline-success" href="?from=<%= from %>&to=<%= to %>&format=csv">CSV</a><button type="button" class="btn btn-sm btn-outline-secondary" data-print>Print</button></form></div>
+<%- include('_nav') %>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Head</th><th>Old section</th><th>Section (IT Act 2025)</th><th>Pay code</th><th class="num">Rate</th><th class="num">Entries</th><th class="num">Deductees</th><th class="num">Amount paid / credited</th><th class="num">TDS deducted</th><th class="num">Deposited</th><th class="num">Pending</th><th class="num">Paid without TDS</th></tr></thead><tbody>
+<% rows.forEach(r => { %><tr class="<%= r.n ? '' : 'text-muted' %>"><td><a href="/tds/register?section=<%= r.code %>&from=<%= from %>&to=<%= to %>"><%= r.name %></a></td><td><%= r.old_section %></td><td><%= r.new_section %></td><td><%= r.pay_code %></td><td class="num"><%= r.rate %>%</td>
+<td class="num"><%= r.n %></td><td class="num"><%= r.parties %></td><td class="num"><%= h.money(r.base) %></td><td class="num fw-semibold"><%= h.money(r.tds) %></td><td class="num"><%= h.money(r.deposited) %></td><td class="num <%= r.tds - r.deposited > 0.005 ? 'text-danger fw-bold' : '' %>"><%= h.money(r.tds - r.deposited) %></td><td class="num"><%= h.money(r.nil_base) %></td></tr><% }) %>
+<tr class="fw-bold"><td colspan="7">Total</td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.base,0)) %></td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.tds,0)) %></td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.deposited,0)) %></td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.tds-r.deposited,0)) %></td><td class="num"><%= h.money(rows.reduce((s,r)=>s+r.nil_base,0)) %></td></tr>
+</tbody></table></div></div>
+<div class="card" style="max-width:640px"><div class="card-header">By TDS payable ledger</div><table class="table table-sm mb-0"><thead><tr><th>Ledger</th><th class="num">Deducted</th><th class="num">Deposited</th></tr></thead>
+<% byLedger.forEach(g => { %><tr><td><%= g.name %></td><td class="num"><%= h.money(g.tds) %></td><td class="num"><%= h.money(g.deposited) %></td></tr><% }) %></table></div>
+<%- include('../partials/footer') %>

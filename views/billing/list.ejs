@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Bills</h1><% if (can('billing')) { %><a class="btn btn-sm btn-primary" href="/billing/new"><i class="bi bi-plus"></i> Generate bill</a><% } %></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="row g-2 align-items-end">
+  <div class="col-md-4"><label class="form-label">Customer</label><select class="form-select form-select-sm" name="customer_id"><option value="">All</option><% customers.forEach(c => { %><option value="<%= c.id %>" <%= customer_id == c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
+  <div class="col-md-2"><label class="form-label">Status</label><select class="form-select form-select-sm" name="status"><option value="">All</option><% [['OPEN','Unpaid'],['PART','Part paid'],['PAID','Paid'],['CANCELLED','Cancelled']].forEach(([k,l]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+  <div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control form-control-sm" name="from" value="<%= from %>"></div>
+  <div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control form-control-sm" name="to" value="<%= to %>"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-secondary w-100">Filter</button></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th>Bill no.</th><th>Date</th><th>Customer</th><th class="num">GRs</th><th class="num">Taxable</th><th class="num">GST</th><th class="num">Total</th><th class="num">Received</th><th class="num">Balance</th><th>Due</th><th>Submitted</th><th>Status</th></tr></thead>
+<tbody><% rows.forEach(b => { const bal = b.total - b.received; const overdue = !b.cancelled && bal > 0.005 && b.due_date < h.today(); %><tr>
+<td><a href="/billing/<%= b.id %>"><%= b.bill_no %></a></td><td><%= h.fmtDate(b.bill_date) %></td><td><%= b.customer_name %></td><td class="num"><%= b.gr_count %></td>
+<td class="num"><%= h.money(b.sub_total) %></td><td class="num"><%= h.money(b.gst_amount) %></td><td class="num"><%= h.money(b.total) %></td><td class="num"><%= h.money(b.received) %></td><td class="num"><%= b.cancelled ? '' : h.money(bal) %></td>
+<td class="<%= overdue ? 'text-danger fw-bold' : '' %>"><%= h.fmtDate(b.due_date) %></td><td><%= h.fmtDate(b.submitted_on) %></td><td><%- include('../partials/status', { s: b.cancelled ? 'CANCELLED' : b.status }) %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="12" class="text-center text-muted py-4">No bills.</td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

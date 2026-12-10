@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Track consignment · <%= company.name %></title>
+<link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css"><link rel="stylesheet" href="/static/css/app.css"><link rel="icon" href="data:,"></head>
+<body><div class="container py-5" style="max-width:640px">
+<h1 class="h4 mb-1"><%= company.name %></h1><p class="text-muted">Track your consignment</p>
+<form class="d-flex gap-2 mb-4" method="get"><input class="form-control" name="gr" value="<%= q %>" placeholder="Enter GR number, e.g. GRDEL/2627/00001" required><button class="btn btn-danger">Track</button></form>
+<% if (q && !g) { %><div class="alert alert-warning">No consignment found with that number.</div><% } %>
+<% if (g) { %>
+<div class="card"><div class="card-body">
+  <h2 class="h5"><%= g.gr_no %></h2>
+  <p class="mb-2"><%= g.origin_city || g.origin_name %> → <%= g.dest_city || g.dest_name %> · <%= g.packages %> packages · booked <%= h.fmtDate(g.gr_date) %></p>
+  <p class="fs-5 fw-bold text-<%= g.status === 'DELIVERED' ? 'success' : 'primary' %>"><%= g.cancelled ? 'Cancelled' : g.status.replace(/_/g, ' ') %></p>
+  <ul class="timeline mb-0"><% events.forEach(e => { %><li><b><%= e.event.replace(/_/g, ' ') %></b> <span class="text-muted small"><%= e.at %></span><div class="small"><%= e.branch_name || '' %></div></li><% }) %></ul>
+</div></div><% } %>
+</div></body></html>

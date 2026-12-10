@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Expenses & petty cash</h1><div class="d-flex gap-2">
+<form class="d-flex gap-1"><select class="form-select form-select-sm auto-submit" name="status"><option value="">All</option><% [['PENDING','Waiting for approval'],['APPROVED','Approved'],['REJECTED','Rejected']].forEach(([k,l]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= l %></option><% }) %></select></form>
+<a class="btn btn-sm btn-primary" href="/expenses/new"><i class="bi bi-plus"></i> New expense</a></div></div>
+<form class="card card-body py-2 mb-3 d-flex flex-row flex-wrap gap-2 align-items-end small no-print" action="/expenses/register.xlsx">
+<div><label class="form-label mb-0">Expense register from</label><input type="date" class="form-control form-control-sm" name="from" value="<%= fyFrom %>"></div>
+<div><label class="form-label mb-0">to</label><input type="date" class="form-control form-control-sm" name="to" value="<%= today %>"></div>
+<div><label class="form-label mb-0">Status</label><select class="form-select form-select-sm" name="status"><option value="">All</option><option>APPROVED</option><option>PENDING</option><option>REJECTED</option></select></div>
+<button class="btn btn-sm btn-success"><i class="bi bi-file-earmark-excel"></i> Excel (links open documents)</button>
+<button class="btn btn-sm btn-outline-success" formaction="/expenses/register.zip"><i class="bi bi-file-zip"></i> Excel + documents (ZIP, offline)</button></form>
+<% controlProblems.forEach(p => { %><div class="alert alert-danger small"><b>Fix before the database can enforce the rule:</b> <%= p.what %> — <%= p.rows.map(r => r.docs).join(' | ') %>. Reject or reverse the extra entries, then restart the ERP.</div><% }) %>
+<div class="row g-3">
+<div class="col-xl-8"><div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>No. / date</th><th>Branch</th><th>Head</th><th>Payee / details</th><th><i class="bi bi-paperclip"></i></th><th>Paid from</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+<% rows.forEach(e => { %><tr id="e<%= e.id %>"><td class="text-nowrap"><%= e.exp_no %><div class="small text-muted"><%= h.fmtDate(e.exp_date) %></div></td><td><%= e.branch_name %></td><td><%= e.head %></td>
+<td class="small"><%= e.payee || '' %><%= e.bill_no ? ' · bill ' + e.bill_no : '' %><div class="text-muted"><%= e.description || '' %></div><div class="text-muted">by <%= e.created_by_name %></div><% if (e.split) { %><a class="badge text-bg-info text-decoration-none" href="/costcentre/tag/EXPENSE/<%= e.id %>?back=/expenses"><i class="bi bi-diagram-3-fill"></i> <%= e.split.code %><%= { NONE: '', SPACE: ' · by space', PERCENT: ' · by %' }[e.split.basis] %></a><% } else if (e.hasWh && e.status !== 'REJECTED') { %><a class="small text-warning" href="/costcentre/tag/EXPENSE/<%= e.id %>?back=/expenses">No cost centre</a><% } %></td><td class="text-nowrap"><a href="/docs/expense/<%= e.id %>?list=1" class="<%= e.docs ? '' : 'text-danger' %>" title="Documents"><i class="bi bi-paperclip"></i><%= e.docs || 'Attach' %></a></td><td class="small"><%= e.paid_from %></td>
+<td class="num"><%= h.money(e.amount + e.gst_amount) %><%- e.gst_amount ? `<div class="small text-muted">incl. GST ${h.money(e.gst_amount)}</div>` : '' %></td>
+<td><%- include('../partials/status', { s: e.status === 'APPROVED' ? 'RECEIVED' : e.status === 'REJECTED' ? 'CANCELLED' : 'PENDING' }) %><div class="small text-muted"><%= e.approved_by_name ? (e.status === 'APPROVED' ? 'by ' : 'rejected by ') + e.approved_by_name : '' %><%= e.reject_reason ? ': ' + e.reject_reason : '' %></div></td>
+<td class="text-nowrap"><% if (can('expense_approve') && e.status === 'PENDING') { %>
+<form method="post" action="/expenses/<%= e.id %>/approve" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-success">Approve</button></form>
+<form method="post" action="/expenses/<%= e.id %>/reject" class="d-inline" data-confirm="Reject this expense?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="reason" value="Rejected by accounts"><button class="btn btn-sm btn-outline-danger">Reject</button></form>
+<% } else if (can('expense_approve') && e.status === 'APPROVED') { %><form method="post" action="/expenses/<%= e.id %>/reverse" class="d-inline" data-confirm="Reverse this approved expense? Its accounting entry will be cancelled."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link p-0">Reverse</button></form><% } %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="9" class="text-center text-muted py-4">No expenses.</td></tr><% } %></tbody></table></div></div></div>
+<div class="col-xl-4">
+<div class="card mb-3"><div class="card-header">Petty cash balances</div><table class="table table-sm mb-0"><% petty.forEach(a => { %><tr><td><a href="/accounts/ledger/<%= a.id %>"><%= a.name %></a></td><td class="num fw-semibold <%= a.bal < 0 ? 'text-danger' : '' %>"><%= h.money(a.bal) %></td></tr><% }) %></table></div>
+<% if (can('expense_approve')) { %><div class="card"><div class="card-header">Fund petty cash from bank</div><div class="card-body">
+<form method="post" action="/expenses/fund" class="row g-2"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-12"><label class="form-label">To branch cash</label><select class="form-select form-select-sm" name="cash_id"><% petty.forEach(a => { %><option value="<%= a.id %>" <%= a.branch_id === workingBranch.id ? 'selected' : '' %>><%= a.name %></option><% }) %></select></div>
+<div class="col-12"><label class="form-label">From bank</label><select class="form-select form-select-sm" name="bank_id"><% banks.forEach(a => { %><option value="<%= a.id %>"><%= a.name %></option><% }) %></select></div>
+<div class="col-6"><label class="form-label">Amount ₹</label><input type="number" min="0" step="any" class="form-control form-control-sm" name="amount" required></div>
+<div class="col-6"><label class="form-label">Date</label><input type="date" class="form-control form-control-sm" name="date" value="<%= today %>"></div>
+<div class="col-12"><label class="form-label">Cheque / UTR</label><input class="form-control form-control-sm" name="ref_no"></div>
+<div class="col-12"><button class="btn btn-sm btn-primary">Transfer</button></div></form></div></div><% } %>
+</div></div>
+<%- include('../partials/footer') %>

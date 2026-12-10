@@ -1,0 +1,294 @@
+<%- include('../partials/header') %>
+<%
+  const arrival = selected ? selected.arrival : {};
+  const metadata = selected ? selected.metadata : {};
+  const exportQuery = `tab=${encodeURIComponent(tab)}&branch=${encodeURIComponent(filters.branch)}&from=${encodeURIComponent(filters.from)}&to=${encodeURIComponent(filters.to)}&dispatched_from=${encodeURIComponent(filters.dispatchedFrom)}&mode_type=${encodeURIComponent(filters.modeType)}&vehicle=${encodeURIComponent(filters.vehicle)}&driver=${encodeURIComponent(filters.driver)}`;
+%>
+<div class="legacy-module-screen <%= isGoodsArrival ? 'legacy-goods-arrival' : '' %>">
+  <div class="legacy-module-titlebar"><strong><%= moduleTitle %></strong><a href="/" class="legacy-close" title="Close">×</a></div>
+  <div class="legacy-module-companybar">
+    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
+    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
+    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
+  </div>
+  <div class="legacy-module-tabs">
+    <a href="<%= modulePath %>?tab=arrived" class="<%= tab === 'arrived' ? 'active' : '' %>">Arrived</a>
+    <a href="<%= modulePath %>?tab=pending" class="<%= tab === 'pending' ? 'active' : '' %>">Pending Arrival</a>
+    <a href="<%= modulePath %>?tab=entry" class="<%= tab === 'entry' ? 'active' : '' %>">Entry</a>
+  </div>
+  <div class="legacy-module-content">
+    <% if (isGoodsArrival) { %><div class="legacy-goods-stock-link"><a href="/arrival/goods/stock">Goods currently in godown</a></div><% } %>
+    <% if (tab !== 'entry') { %>
+      <form method="get" action="<%= modulePath %>" class="legacy-arrival-filter <%= isGoodsArrival ? 'legacy-goods-filter' : '' %>">
+        <input type="hidden" name="tab" value="<%= tab %>">
+        <div class="legacy-arrival-filter-field"><label for="arrivalBranchFilter">Branch</label>
+          <% if (branches.length) { %>
+            <span class="legacy-arrival-all-field"><select id="arrivalBranchFilter" name="branch" class="legacy-input" data-arrival-branch data-current-branch="<%= workingBranch.id %>">
+              <option value="all" <%= filters.branch === 'all' ? 'selected' : '' %>>ALL</option>
+              <% branches.forEach(b => { %><option value="<%= b.id %>" <%= filters.branch === String(b.id) ? 'selected' : '' %>><%= b.name %></option><% }) %>
+            </select><span class="legacy-arrival-all-check"><input id="arrivalBranchAll" type="checkbox" name="branch_all" value="1" data-arrival-branch-all <%= filters.branch === 'all' ? 'checked' : '' %><label for="arrivalBranchAll">ALL</label></span></span>
+          <% } else { %><input value="<%= workingBranch.name %>" readonly><% } %>
+        </div>
+        <label>Despatched From
+          <span class="legacy-arrival-all-field"><select name="dispatched_from" class="legacy-input"><option value="">ALL</option>
+            <% (branches.length ? branches : [{ id: workingBranch.id, name: workingBranch.name }]).forEach(b => { %>
+              <option value="<%= b.id %>" <%= filters.dispatchedFrom === String(b.id) ? 'selected' : '' %>><%= b.name %></option>
+            <% }) %>
+          </select><% if (isGoodsArrival) { %><button type="button" class="legacy-arrival-help" title="Filter by the branch that dispatched this manifest">?</button><% } %></span>
+        </label>
+        <label>Manifest Type<select class="legacy-input" disabled><option>OUT STATION</option></select></label>
+        <label>Mode Type<select name="mode_type" class="legacy-input">
+          <option value="ALL" <%= filters.modeType === 'ALL' ? 'selected' : '' %>>ALL</option>
+          <% ['SURFACE', 'AIR', 'RAIL'].forEach(x => { %><option value="<%= x %>" <%= filters.modeType === x ? 'selected' : '' %>><%= x %></option><% }) %>
+        </select></label>
+        <% if (isGoodsArrival) { %>
+          <label><%= tab === 'arrived' ? 'Period' : 'Manifest Period' %><span class="legacy-arrival-period"><input type="date" name="from" value="<%= filters.from %>"><input type="date" name="to" value="<%= filters.to %>"></span></label>
+          <% if (tab === 'pending') { %>
+            <div class="legacy-arrival-filter-field"><label for="arrivalVehicleFilter">Vehicle #</label><span class="legacy-arrival-all-field"><input id="arrivalVehicleFilter" name="vehicle" value="<%= filters.vehicle || 'ALL' %>" maxlength="40" data-arrival-all-input="vehicle" <%= filters.vehicle ? '' : 'disabled' %>><span class="legacy-arrival-all-check"><input id="arrivalVehicleAll" type="checkbox" name="vehicle_all" value="1" data-arrival-all-toggle="vehicle" <%= filters.vehicle ? '' : 'checked' %>><label for="arrivalVehicleAll">ALL</label></span></span></div>
+            <div class="legacy-arrival-filter-field"><label for="arrivalDriverFilter">Driver Name</label><span class="legacy-arrival-all-field"><input id="arrivalDriverFilter" name="driver" value="<%= filters.driver || 'ALL' %>" maxlength="80" data-arrival-all-input="driver" <%= filters.driver ? '' : 'disabled' %>><span class="legacy-arrival-all-check"><input id="arrivalDriverAll" type="checkbox" name="driver_all" value="1" data-arrival-all-toggle="driver" <%= filters.driver ? '' : 'checked' %>><label for="arrivalDriverAll">ALL</label></span></span></div>
+          <% } %>
+        <% } else { %>
+          <label>From Date<input type="date" name="from" value="<%= filters.from %>"></label>
+          <label>To Date<input type="date" name="to" value="<%= filters.to %>"></label>
+          <label>Vehicle #<input name="vehicle" value="<%= filters.vehicle %>" maxlength="40"></label>
+          <label>Driver<input name="driver" value="<%= filters.driver %>" maxlength="80"></label>
+        <% } %>
+        <button class="legacy-blue-button" type="submit">Show</button>
+      </form>
+      <div class="legacy-arrival-register" data-legacy-register>
+        <div class="legacy-table-toolbar">
+          <a class="legacy-blue-button" href="<%= modulePath %>/export?<%= exportQuery %>">Export to Excel</a>
+          <label>Search <input class="legacy-input" data-legacy-search aria-label="Search arrivals"></label>
+          <button type="button" class="legacy-blue-button" data-legacy-search-button><i class="bi bi-search"></i> SEARCH</button>
+        </div>
+        <div class="legacy-table-scroll legacy-arrival-lines">
+          <table class="legacy-data-table legacy-arrival-list <%= isGoodsArrival ? 'legacy-goods-list' : '' %>">
+            <thead><tr>
+              <% if (isGoodsArrival) { %>
+                <th>S #</th><th>Manifest #</th><th>Date</th><th>Despatch From</th><th>Despatch To</th><th>Division Name</th><th>Mode Name</th><th>Category</th><th>Arrival Date</th><th></th>
+              <% } else { %>
+                <th>S. No.</th><th>Manifest #</th><th>Manifest Date</th><th>Arrival Date</th><th>From Station</th><th>To Station</th>
+                <th>Mode Name</th><th>Vehicle #</th><th>Driver</th><th>GRs</th><th>Desp. Pkgs</th><th>Received Wt.</th>
+                <th>Short</th><th>Excess</th><th>Damage</th><th>Claim Documents</th><th></th>
+              <% } %>
+            </tr></thead>
+            <tbody>
+              <% rows.forEach((m, i) => { const arrivalDetails = (() => { try { return JSON.parse(m.arrival_json || '{}'); } catch (e) { return {}; } })(); const manifestMeta = (() => { try { return JSON.parse(m.metadata_json || '{}'); } catch (e) { return {}; } })(); %>
+                <tr data-legacy-row>
+                  <% if (isGoodsArrival) { %>
+                    <td><%= i + 1 %></td><td><%= m.manifest_no %></td><td><%= h.fmtDate(m.manifest_date) %></td>
+                    <td><%= m.from_name %></td><td><%= m.to_name %></td><td><%= m.to_code %></td>
+                    <td><%= arrivalDetails.mode_name || m.mode_name || 'SURFACE' %></td><td><%= manifestMeta.manifest_type || '' %></td>
+                    <td><%= arrivalDetails.receive_date ? h.fmtDate(arrivalDetails.receive_date) : '' %></td>
+                    <td><% if (tab === 'pending') { %><a class="legacy-blue-button" href="<%= modulePath %>?tab=entry&amp;manifest_id=<%= m.id %>">Entry</a><% } else { %><a class="legacy-blue-button" href="<%= modulePath %>?tab=arrived&amp;manifest_id=<%= m.id %>">Details</a><% } %></td>
+                  <% } else { %>
+                    <td><%= i + 1 %></td><td><%= m.manifest_no %></td><td><%= h.fmtDate(m.manifest_date) %></td>
+                    <td><%= arrivalDetails.receive_date ? h.fmtDate(arrivalDetails.receive_date) + ' ' + (arrivalDetails.receive_time || '') : '' %></td>
+                    <td><%= m.from_name %></td><td><%= m.to_name %></td><td><%= arrivalDetails.mode_name || m.mode_name || 'SURFACE' %></td>
+                    <td><%= m.vehicle_no || '' %></td><td><%= m.driver_name || '' %></td><td class="num"><%= m.gr_count %></td>
+                    <td class="num"><%= m.packages %></td><td class="num"><%= Number(m.received_weight || 0).toFixed(2) %></td>
+                    <td class="num"><%= m.short_packages || 0 %></td><td class="num"><%= m.excess_packages || 0 %></td><td class="num"><%= m.damage_packages || 0 %></td>
+                    <td><% if (m.claim_ids) { m.claim_ids.split(',').forEach(claimId => { %><a href="/docs/arrival_claim/<%= claimId %>">Docs</a> <% }); } %></td>
+                    <td><% if (tab === 'pending') { %><a class="legacy-blue-button" href="<%= modulePath %>?tab=entry&amp;manifest_id=<%= m.id %>">Entry</a><% } else { %><a class="legacy-blue-button" href="<%= modulePath %>?tab=arrived&amp;manifest_id=<%= m.id %>">Details</a><% } %></td>
+                  <% } %>
+                </tr>
+              <% }) %>
+              <tr data-legacy-empty <%= rows.length ? 'hidden' : '' %>><td colspan="<%= isGoodsArrival ? 10 : 17 %>" class="legacy-empty">No long-route manifests match these filters.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="legacy-module-pager">
+          <button type="button" data-legacy-prev aria-label="Previous page">‹</button><span data-legacy-page>1</span>
+          <button type="button" data-legacy-next aria-label="Next page">›</button>
+          <label>Rows <select data-legacy-page-size><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+          <span data-legacy-count></span>
+        </div>
+      </div>
+      <% if (tab === 'arrived' && selected) { %>
+        <div class="legacy-arrival-heading">Arrival Details — <%= selected.manifest_no %> · <%= arrival.arrival_no || '' %>
+          <a class="legacy-blue-button float-end" href="<%= modulePath %>/export?tab=entry&amp;manifest_id=<%= selected.id %>">Export GR Details</a>
+        </div>
+        <div class="legacy-arrival-fields mb-2">
+          <label>Receive Date / Time<input value="<%= arrival.receive_date || '' %> <%= arrival.receive_time || '' %>" readonly></label>
+          <label>Vehicle Arrival<input value="<%= arrival.vehicle_arrival_date || '' %> <%= arrival.vehicle_arrival_time || '' %>" readonly></label>
+          <label>Unloading Person<input value="<%= arrival.unloading_person || '' %>" readonly></label>
+          <label>Route<input value="<%= arrival.route || '' %>" readonly></label>
+          <label>Godown<input value="<%= arrival.godown ? arrival.godown.name : '' %>" readonly></label>
+          <label>Dharam Kanta Weight<input value="<%= arrival.dharam_kanta_weight || 0 %>" readonly></label>
+          <label>Vehicle Queue #<input value="<%= arrival.vehicle_queue_no || '' %>" readonly></label>
+          <label>Deviation<input value="<%= arrival.deviation || '' %>" readonly></label>
+          <label>Seal # / Seal OK<input value="<%= arrival.seal_no || '' %> / <%= arrival.seal_ok ? 'Yes' : 'No' %>" readonly></label>
+          <label class="arrival-span-all">Remarks<input value="<%= arrival.remarks || '' %>" readonly></label>
+        </div>
+        <div class="legacy-table-scroll legacy-arrival-lines">
+          <table class="legacy-data-table legacy-arrival-table">
+            <thead><tr><th>GR #</th><th>Consignor</th><th>Consignee</th><th>Desp. Pkgs</th><th>Received Pkgs</th><th>Received Wt. (kg)</th><th>Short / Excess</th><th>Damage Pkgs</th><th>Claim Amount</th><th>Damage Reason</th><th>Documents</th></tr></thead>
+            <tbody><% selected.items.forEach(g => { %><tr>
+              <td><%= g.gr_no %></td><td><%= g.consignor_name %></td><td><%= g.consignee_name %></td>
+              <td class="num"><%= g.packages %></td><td class="num"><%= g.received_packages || 0 %></td>
+              <td class="num"><%= Number(g.received_weight || 0).toFixed(2) %></td><td><%= g.short_excess || '—' %></td>
+              <td class="num"><%= g.damage_packages || 0 %></td><td class="num"><%= h.money(g.claim_amount || 0) %></td>
+              <td><%= g.damage_reason || '' %></td><td><% if (g.claim_id) { %><a href="/docs/arrival_claim/<%= g.claim_id %>">Open documents</a><% } %></td>
+            </tr><% }) %></tbody>
+          </table>
+        </div>
+        <% if (arrival.extras && arrival.extras.length) { %>
+          <div class="legacy-arrival-note"><b>Excess receipts without manifest GRs</b> — saved for reconciliation only; not posted to GR stock.
+            <% arrival.extras.forEach(extra => { %><div><%= extra.gr_no %> · <%= extra.packages %> packages · <%= extra.weight %> kg · <%= extra.reason %></div><% }) %>
+          </div>
+        <% } %>
+      <% } %>
+    <% } else { %>
+      <% if (!selected) { %>
+        <div class="legacy-arrival-heading">Select a pending long-route manifest to enter vehicle arrival details.</div>
+        <form method="get" action="<%= modulePath %>" class="legacy-arrival-filter">
+          <input type="hidden" name="tab" value="entry">
+          <label>Manifest #<select name="manifest_id" required>
+            <option value="">Select manifest</option>
+            <% pending.forEach(m => { %><option value="<%= m.id %>"><%= m.manifest_no %> — <%= m.from_name %> to <%= m.to_name %> — <%= m.vehicle_no || '' %></option><% }) %>
+          </select></label>
+          <button class="legacy-blue-button" type="submit">Open Entry</button>
+          <% if (!pending.length) { %><span class="text-muted">No long-route vehicles are pending at <%= workingBranch.name %>.</span><% } %>
+        </form>
+      <% } else { %>
+        <form method="post" action="<%= modulePath %>/<%= selected.id %>?_csrf=<%= encodeURIComponent(csrf) %>" class="legacy-arrival-form" id="arrivalEntryForm" enctype="multipart/form-data" data-confirm="Confirm the arrival and update GR stock at this branch?">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="legacy-arrival-fields">
+            <label>Branch<input value="<%= selected.to_name %>" readonly></label>
+            <label>Manifest #<span class="legacy-inline-field"><input value="<%= selected.manifest_no %>" readonly><span><input type="checkbox" checked disabled> Auto</span></span></label>
+            <label>From Station<input value="<%= selected.from_name %>" readonly></label>
+            <label>Driver<input value="<%= selected.driver_name || '' %>" readonly></label>
+            <% if (isGoodsArrival) { %>            <label>Dispatch On<input value="<%= h.fmtDate(String(selected.dispatched_at || selected.manifest_date).slice(0, 10)) %> <%= String(selected.dispatched_at || '').slice(11, 16) || metadata.manifest_time || '' %>" readonly></label><% } %>
+            <label>Unloading Person<b class="required-star">*</b><input name="unloading_person" maxlength="100" required value="<%= arrival.unloading_person || '' %>"></label>
+            <label>Receive Date / Time<b class="required-star">*</b><span class="arrival-date-time"><input type="date" name="receive_date" value="<%= arrival.receive_date || today %>" required><input type="time" name="receive_time" value="<%= arrival.receive_time || now %>" required></span></label>
+            <label>Route<input name="route" maxlength="200" value="<%= arrival.route || selected.from_name + ' - ' + selected.to_name %>"></label>
+            <label><%= isGoodsArrival ? 'Schedule Arrival Date & Time' : 'Scheduled Arrival' %><span class="arrival-date-time"><input type="date" value="<%= metadata.estimated_arrival_date || selected.manifest_date %>" readonly><input type="time" value="<%= metadata.estimated_arrival_time || metadata.manifest_time || '' %>" readonly></span></label>
+            <label>Vehicle Arrival<b class="required-star">*</b><span class="arrival-date-time"><input type="date" name="vehicle_arrival_date" value="<%= arrival.vehicle_arrival_date || today %>" required><input type="time" name="vehicle_arrival_time" value="<%= arrival.vehicle_arrival_time || now %>" required></span></label>
+            <label>Unloading Date / Time<b class="required-star">*</b><span class="arrival-date-time"><input type="date" name="unloading_date" value="<%= arrival.unloading_date || today %>" required><input type="time" name="unloading_time" value="<%= arrival.unloading_time || now %>" required></span></label>
+            <label>Dharam Kanta Weight<input type="number" min="0" step="0.01" name="dharam_kanta_weight" value="<%= arrival.dharam_kanta_weight || '' %>"></label>
+            <label>Select Godown<b class="required-star">*</b><select name="godown" required>
+              <option value="branch:<%= selected.to_branch_id %>" <%= arrival.godown && arrival.godown.type === 'branch' ? 'selected' : '' %>><%= selected.to_name %> Main Godown</option>
+              <% warehouses.forEach(w => { %><option value="warehouse:<%= w.id %>" <%= arrival.godown && arrival.godown.id === w.id ? 'selected' : '' %>><%= w.code %> — <%= w.name %></option><% }) %>
+            </select></label>
+            <label>Mode Type<input value="SURFACE" readonly></label>
+            <label>Mode Name<input value="<%= selected.mode_name || '' %>" readonly></label>
+            <label>Mobile<input value="<%= selected.driver_phone || '' %>" readonly></label>
+            <label>SER / Arrival #<span class="legacy-inline-field"><input value="<%= arrival.arrival_no || 'Generated on save' %>" readonly><span><input type="checkbox" checked disabled> Auto</span></span></label>
+            <label><%= isGoodsArrival ? 'Unloading Time (In Hours)' : 'Unloading Duration' %><span class="legacy-inline-field">
+              <select name="unloading_hours"><% for (let x = 0; x <= 48; x++) { %><option value="<%= x %>" <%= Number(arrival.unloading_hours || 0) === x ? 'selected' : '' %>><%= String(x).padStart(2, '0') %> hr</option><% } %></select>
+              <select name="unloading_minutes"><% for (let x = 0; x < 60; x++) { %><option value="<%= x %>" <%= Number(arrival.unloading_minutes || 0) === x ? 'selected' : '' %>><%= String(x).padStart(2, '0') %> min</option><% } %></select>
+            </span></label>
+            <label><%= isGoodsArrival ? 'TAT' : 'TAT (minutes)' %><input data-arrival-tat value="<%= arrival.tat_minutes === null || arrival.tat_minutes === undefined ? 'Calculated from scheduled arrival' : arrival.tat_minutes %>" readonly></label>
+            <label>Vehicle Queue #<input name="vehicle_queue_no" maxlength="40" value="<%= arrival.vehicle_queue_no || '' %>"></label>
+            <label>Deviation<input name="deviation" maxlength="300" value="<%= arrival.deviation || '' %>"></label>
+            <label>Seal #<input name="seal_no" maxlength="80" value="<%= arrival.seal_no || '' %>"></label>
+            <label class="arrival-check"><input type="checkbox" name="seal_ok" value="1" <%= arrival.seal_ok ? 'checked' : '' %>> Seal OK</label>
+            <label class="arrival-span-two">Remarks<input name="remarks" maxlength="1000" value="<%= arrival.remarks || '' %>"></label>
+            <label class="arrival-check arrival-span-all"><input type="checkbox" name="excess_without_gr" value="1" data-excess-toggle> Excess Receipt Without GR In Manifest</label>
+          </div>
+
+          <div class="legacy-arrival-heading"><%= isGoodsArrival ? 'GR Arrival Details' : 'GR Receipt and Damage Claim Details' %></div>
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <a class="legacy-blue-button" href="<%= modulePath %>/export?tab=entry&amp;manifest_id=<%= selected.id %>">Export to Excel</a>
+            <span>Manifest: <b><%= selected.manifest_no %></b> · Vehicle: <b><%= selected.vehicle_no || '' %></b></span>
+          </div>
+          <div class="legacy-table-scroll legacy-arrival-lines">
+            <table class="legacy-data-table legacy-arrival-table">
+              <thead><tr>
+                <th><input type="checkbox" data-check-all="inscan" checked></th><th>S. No.</th><th>GR #</th><th>GR Date</th>
+                <th>Origin</th><th>Destination</th><th>Consignor</th><th>Consignee</th><th>Cargo Type</th>
+                <th>Desp. Pkgs</th><th>Desp. Wt. (kg)</th><th>Received Pkgs</th><th>Received Wt. (kg)</th>
+                <% if (!isGoodsArrival) { %><th>Damage Pkgs</th><th>Claim Amount</th><th>Damage Reason</th><th>Upload Document</th><% } %>
+              </tr></thead>
+              <tbody>
+                <% selected.items.forEach((g, i) => { %>
+                  <tr data-arrival-line data-gr-id="<%= g.id %>" data-dispatched-pkgs="<%= g.packages %>" data-dispatched-weight="<%= g.charged_weight || 0 %>">
+                    <td><input type="checkbox" name="received" value="<%= g.id %>" data-group="inscan" data-arrival-received checked></td>
+                    <td><%= i + 1 %></td><td><%= g.gr_no %></td><td><%= h.fmtDate(g.gr_date) %></td>
+                    <td><%= g.origin_name %></td><td><%= g.destination_name %></td><td><%= g.consignor_name %></td><td><%= g.consignee_name %></td>
+                    <td><%= g.goods_desc || '' %></td><td class="num"><%= g.packages %></td><td class="num"><%= Number(g.charged_weight || 0).toFixed(2) %></td>
+                    <td><input type="number" class="legacy-input legacy-number" name="pkgs_<%= g.id %>" value="<%= g.packages %>" min="0" step="1" data-arrival-pkgs></td>
+                    <td><input type="number" class="legacy-input legacy-number" name="weight_<%= g.id %>" value="<%= Number(g.actual_weight || g.charged_weight || 0).toFixed(2) %>" min="0" step="0.01" data-arrival-weight></td>
+                    <% if (!isGoodsArrival) { %>
+                      <td><input type="number" class="legacy-input legacy-number" name="damage_<%= g.id %>" value="<%= g.damage_packages || 0 %>" min="0" step="1" data-arrival-damage></td>
+                      <td><input type="number" class="legacy-input legacy-number" name="claim_<%= g.id %>" value="<%= Number(g.claim_amount || 0).toFixed(2) %>" min="0" step="0.01"></td>
+                      <td><input class="legacy-input arrival-wide-input" name="reason_<%= g.id %>" value="<%= g.damage_reason || '' %>" maxlength="500"></td>
+                      <td><input type="file" class="legacy-input arrival-file-input" name="damage_doc_<%= g.id %>" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.xlsx,.xls,.docx,.doc,.csv,.txt,.eml">
+                        <% if (g.claim_id && g.claim_docs) { %><a href="/docs/arrival_claim/<%= g.claim_id %>">Saved docs</a><% } %></td>
+                    <% } %>
+                  </tr>
+                <% }) %>
+                <% if (!selected.items.length) { %><tr><td colspan="<%= isGoodsArrival ? 13 : 17 %>" class="legacy-empty">This manifest has no GR lines.</td></tr><% } %>
+              </tbody>
+              <% if (!isGoodsArrival) { %><tfoot class="legacy-arrival-summary">
+                <tr><td colspan="9">Manifest / Arrival Summary</td><th>As per Manifest</th><th>As per Arrival</th><th>Damage</th><th>Short</th><th>Excess</th><td colspan="3"></td></tr>
+                <tr><td colspan="9">GRs</td><td><%= selected.items.length %></td><td data-arrival-summary="grs">0</td><td colspan="6"></td></tr>
+                <tr><td colspan="9">Total Packages</td><td data-arrival-summary="manifestPackages">0</td><td data-arrival-summary="arrivalPackages">0</td><td data-arrival-summary="damage">0</td><td data-arrival-summary="short">0</td><td data-arrival-summary="excess">0</td><td colspan="3"></td></tr>
+                <tr><td colspan="9">Total Weight (kg)</td><td data-arrival-summary="manifestWeight">0.00</td><td data-arrival-summary="arrivalWeight">0.00</td><td colspan="6"></td></tr>
+              </tfoot><% } %>
+            </table>
+          </div>
+          <% if (isGoodsArrival) { %>
+            <div class="legacy-table-scroll legacy-goods-summary-wrap"><table class="legacy-data-table legacy-goods-summary">
+              <thead><tr><th></th><th>No. Of GR</th><th>Total Pkgs</th><th>Total Weight</th><th>Damage Pkgs</th><th>Total Short</th><th>Total Excess</th></tr></thead>
+              <tbody>
+                <tr><th>As Per Manifest</th><td><%= selected.items.length %></td><td data-arrival-summary="manifestPackages">0</td><td data-arrival-summary="manifestWeight">0.00</td><td>0</td><td>0</td><td>0</td></tr>
+                <tr><th>As Per Arrival</th><td data-arrival-summary="grs">0</td><td data-arrival-summary="arrivalPackages">0</td><td data-arrival-summary="arrivalWeight">0.00</td><td data-arrival-summary="damage">0</td><td data-arrival-summary="short">0</td><td data-arrival-summary="excess">0</td></tr>
+              </tbody>
+            </table></div>
+            <div class="legacy-arrival-heading legacy-damage-title">Damage GR For Claim</div>
+            <div class="legacy-table-scroll legacy-arrival-lines legacy-damage-lines"><table class="legacy-data-table legacy-arrival-damage-table">
+              <thead><tr><th>S#</th><th>GR #</th><th>Despatch Pkgs</th><th>Despatch Weight</th><th>Received Pkgs</th><th>Received Weight</th><th>Damage Pkgs</th><th>Claim Amt</th><th>Damage Reason</th><th>Upload Document</th></tr></thead>
+              <tbody><% selected.items.forEach((g, i) => { %><tr data-damage-row="<%= g.id %>">
+                <td><%= i + 1 %></td><td><%= g.gr_no %></td><td class="num"><%= g.packages %></td><td class="num"><%= Number(g.charged_weight || 0).toFixed(2) %></td>
+                <td data-damage-received-packages="<%= g.id %>"><%= g.packages %></td><td data-damage-received-weight="<%= g.id %>"><%= Number(g.actual_weight || g.charged_weight || 0).toFixed(2) %></td>
+                <td><input type="number" class="legacy-input legacy-number" name="damage_<%= g.id %>" value="<%= g.damage_packages || 0 %>" min="0" step="1" data-arrival-damage data-damage-for="<%= g.id %>"></td>
+                <td><input type="number" class="legacy-input legacy-number" name="claim_<%= g.id %>" value="<%= Number(g.claim_amount || 0).toFixed(2) %>" min="0" step="0.01"></td>
+                <td><input class="legacy-input arrival-wide-input" name="reason_<%= g.id %>" value="<%= g.damage_reason || '' %>" maxlength="500"></td>
+                <td><input type="file" class="legacy-input arrival-file-input" name="damage_doc_<%= g.id %>" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.xlsx,.xls,.docx,.doc,.csv,.txt,.eml">
+                  <% if (g.claim_id && g.claim_docs) { %><a href="/docs/arrival_claim/<%= g.claim_id %>">Saved docs</a><% } %></td>
+              </tr><% }) %>
+              <% if (!selected.items.length) { %><tr><td colspan="10" class="legacy-empty">No GR lines for damage claim details.</td></tr><% } %></tbody>
+            </table></div>
+          <% } %>
+
+          <div class="legacy-arrival-note" data-excess-panel <%= arrival.excess_without_gr ? '' : 'hidden' %>>
+            These unlisted GR details are saved for branch reconciliation only. They are not created as GRs and do not change inventory.
+            <div class="legacy-table-scroll mt-2">
+              <table class="legacy-data-table legacy-arrival-extra-table">
+                <thead><tr><th>GR #</th><th>Packages</th><th>Weight (kg)</th><th>Consignor</th><th>Consignee</th><th>Cargo Type</th><th>Reason</th><th></th></tr></thead>
+                <tbody data-extra-rows>
+                  <% (arrival.extras || []).concat(arrival.excess_without_gr ? [] : [{}]).forEach(extra => { %>
+                    <tr data-extra-row>
+                      <td><input name="extra_gr_no" value="<%= extra.gr_no || '' %>" maxlength="40"></td>
+                      <td><input type="number" name="extra_packages" value="<%= extra.packages || '' %>" min="1" step="1"></td>
+                      <td><input type="number" name="extra_weight" value="<%= extra.weight || '' %>" min="0" step="0.01"></td>
+                      <td><input name="extra_consignor" value="<%= extra.consignor || '' %>" maxlength="100"></td>
+                      <td><input name="extra_consignee" value="<%= extra.consignee || '' %>" maxlength="100"></td>
+                      <td><input name="extra_cargo" value="<%= extra.cargo || '' %>" maxlength="120"></td>
+                      <td><input name="extra_reason" value="<%= extra.reason || '' %>" maxlength="300"></td>
+                      <td><button type="button" class="legacy-table-action" data-remove-extra>Remove</button></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" class="legacy-blue-button mt-2" data-add-extra>Add GR row</button>
+          </div>
+
+          <div class="legacy-arrival-buttons">
+            <button type="submit" class="legacy-blue-button">Save Arrival</button>
+            <a class="legacy-blue-button" href="<%= modulePath %>?tab=pending">Cancel</a>
+          </div>
+          <template id="arrivalExtraTemplate"><tr data-extra-row>
+            <td><input name="extra_gr_no" maxlength="40"></td><td><input type="number" name="extra_packages" min="1" step="1"></td>
+            <td><input type="number" name="extra_weight" min="0" step="0.01"></td><td><input name="extra_consignor" maxlength="100"></td>
+            <td><input name="extra_consignee" maxlength="100"></td><td><input name="extra_cargo" maxlength="120"></td>
+            <td><input name="extra_reason" maxlength="300"></td><td><button type="button" class="legacy-table-action" data-remove-extra>Remove</button></td>
+          </tr></template>
+        </form>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/footer') %>

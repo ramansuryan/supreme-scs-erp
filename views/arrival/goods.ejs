@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Goods in Godown</h1></div>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link" href="/arrival/inscan-long-route">Inscan Long Route</a></li>
+  <li class="nav-item"><a class="nav-link" href="/arrival/vehicle-arrival">Vehicle Arrival</a></li>
+  <li class="nav-item"><a class="nav-link" href="/arrival/goods">Goods Arrival</a></li>
+  <li class="nav-item"><a class="nav-link active" href="/arrival/goods/stock">Goods in Godown</a></li>
+</ul>
+<p class="text-muted">Goods received and currently held at <b><%= workingBranch.name %></b>.</p>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>GR #</th><th>Date</th><th>Arrival Manifest</th><th>Origin</th><th>Destination</th><th>Consignee</th><th>Goods</th><th class="num">Received / Booked Pkgs</th><th class="num">Weight (kg)</th><th>Status</th></tr></thead>
+  <tbody>
+    <% rows.forEach(g => { %>
+      <tr>
+        <td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= h.fmtDate(g.gr_date) %></td>
+        <td><%= g.manifest_no || '—' %><% if (g.arrived_at) { %><div class="small text-muted"><%= g.arrived_at %></div><% } %></td>
+        <td><%= g.origin_name %></td><td><%= g.destination_name %></td><td><%= g.consignee_name %></td>
+        <td><%= g.goods_desc || '—' %></td><td class="num"><%= g.received_packages == null ? g.packages : g.received_packages %> / <%= g.packages %></td>
+        <td class="num"><%= g.actual_weight || g.charged_weight || 0 %></td>
+        <td><%- include('../partials/status', { s: g.status }) %></td>
+      </tr>
+    <% }) %>
+    <% if (!rows.length) { %><tr><td colspan="10" class="text-center text-muted py-4">No goods are currently recorded at this branch.</td></tr><% } %>
+  </tbody>
+</table></div></div>
+<%- include('../partials/footer') %>

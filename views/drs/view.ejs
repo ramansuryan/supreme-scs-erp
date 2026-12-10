@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>DRS <%= d.drs_no %> <%- include('../partials/status', { s: d.status }) %></h1><a class="btn btn-sm btn-outline-secondary" href="/drs/<%= d.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a></div>
+<p class="small text-muted"><%= d.branch_name %> · <%= h.fmtDate(d.drs_date) %> · Vehicle <%= d.vehicle_no || '—' %> · <%= d.delivery_person || '' %></p>
+<form method="post" action="/drs/<%= d.id %>/close" data-confirm="Close this DRS with these results?"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>GR no.</th><th>Consignee</th><th class="num">Pkgs</th><th>Pay</th><th class="num">To-pay ₹</th><th>Result</th><th>Received by</th><th>Remarks</th></tr></thead>
+<tbody><% d.items.forEach(g => { %><tr><td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= g.consignee_name %></td><td class="num"><%= g.packages %></td><td><%= g.payment_type %></td><td class="num"><%= g.payment_type === 'TOPAY' ? h.money(g.total) : '' %></td>
+<% if (d.status === 'OUT' && can('ops')) { %>
+  <td><select class="form-select form-select-sm" name="result_<%= g.id %>"><option value="DELIVERED">Delivered</option><option value="UNDELIVERED">Not delivered</option></select></td>
+  <td><input class="form-control form-control-sm" name="recv_<%= g.id %>"></td><td><input class="form-control form-control-sm" name="rem_<%= g.id %>"></td>
+<% } else { %><td><%= g.result || '' %></td><td><%= g.received_by || '' %></td><td><%= g.drs_remarks || '' %></td><% } %>
+</tr><% }) %></tbody></table></div></div>
+<% if (d.status === 'OUT' && can('ops')) { %><button class="btn btn-success mt-3">Close DRS</button><% } %>
+</form>
+<%- include('../partials/footer') %>

@@ -1,0 +1,22 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>TDS <span class="text-muted fs-6">FY 20<%= fy.slice(0,2) %>-<%= fy.slice(2) %> · Income-tax Act 2025, s.393</span></h1>
+<form class="d-flex gap-1"><select class="form-select form-select-sm auto-submit" name="fy"><% fys.forEach(f => { %><option value="<%= f %>" <%= f === fy ? 'selected' : '' %>>FY 20<%= f.slice(0,2) %>-<%= f.slice(2) %></option><% }) %></select></form></div>
+<%- include('_nav') %>
+<div class="row g-3 mb-3">
+<% [['TDS deducted this year', total], ['Deposited', deposited], ['Not yet deposited', total - deposited]].forEach(([l, v], i) => { %><div class="col-md-4"><div class="card stat"><div class="l"><%= l %></div><div class="v <%= i === 2 && v > 0 ? 'text-danger' : '' %>">₹ <%= h.money(v) %></div></div></div><% }) %>
+</div>
+<% if (crossed.length || noPan.length) { %><div class="alert alert-warning small mb-3">
+<% crossed.forEach(c => { %><div><b><%= c.deductee_name %></b>: <%= c.section_name %> payments this year ₹<%= h.money(c.base) %> crossed the ₹<%= h.money(c.threshold_annual) %> yearly limit, but ₹<%= h.money(c.nil_base) %> was paid without TDS. Check whether TDS is due on those payments.</div><% }) %>
+<% if (noPan.length) { %><div><b><%= noPan.length %> deductions</b> are for parties without PAN (higher 20% rate). Collect PAN and update the vendor master. <a href="/tds/register">See register</a></div><% } %></div><% } %>
+<div class="card mb-3"><div class="card-header">Month-wise and head-wise TDS (deposit due by the 7th of next month; March by 30 April)</div><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>Month</th><% usedSections.forEach(s => { %><th class="num"><%= s.name.split(' — ')[0] %><div class="small text-muted fw-normal"><%= s.old_section %> · <%= s.pay_code %></div></th><% }) %><th class="num">Total</th><th class="num">Pending</th><th>Due date</th></tr></thead><tbody>
+<% grid.forEach(g => { %><tr><td><%= g.label %></td><% usedSections.forEach(s => { const c = g.cells.find(x => x.code === s.code); %><td class="num"><%= c.tds ? h.money(c.tds) : '' %><%- c.pending > 0.005 ? '<div class="small text-danger">pending ' + h.money(c.pending) + '</div>' : '' %></td><% }) %>
+<td class="num fw-semibold"><%= h.money(g.tds) %></td><td class="num <%= g.pending > 0 ? 'text-danger fw-bold' : '' %>"><%= g.pending ? h.money(g.pending) : '✓' %></td><td class="<%= g.overdue ? 'text-danger fw-bold' : '' %>"><%= h.fmtDate(g.due) %><%= g.overdue ? ' OVERDUE' : '' %></td></tr><% }) %>
+<% if (!grid.length) { %><tr><td colspan="9" class="text-muted text-center py-3">No TDS this year.</td></tr><% } %></tbody></table></div>
+<div class="card-body py-2"><a class="btn btn-sm btn-primary" href="/tds/challans">Record challan / deposit TDS</a></div></div>
+<div class="row g-3">
+<div class="col-lg-7"><div class="card"><div class="card-header">Quarterly statements — Form 140 (earlier 26Q)</div><table class="table table-sm mb-0"><thead><tr><th>Quarter</th><th class="num">Deductions</th><th class="num">TDS</th><th>Due date</th><th></th></tr></thead><tbody>
+<% quarters.forEach(q => { %><tr><td>Q<%= q.q %> (<%= q.months.map(m => new Date(m + '-01T00:00:00Z').toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })).join('–') %>)</td><td class="num"><%= q.entries %></td><td class="num"><%= h.money(q.tds) %></td><td><%= h.fmtDate(q.due) %></td><td><a href="/tds/quarterly?fy=<%= fy %>&q=<%= q.q %>">Prepare data</a></td></tr><% }) %></tbody></table></div></div>
+<div class="col-lg-5"><div class="card"><div class="card-header">TDS payable ledgers (head-wise)</div><table class="table table-sm mb-0"><% payable.forEach(p => { %><tr><td><a href="/accounts/ledger/<%= p.id %>"><%= p.name %></a></td><td class="num <%= p.bal > 0 ? 'fw-bold' : '' %>"><%= h.money(p.bal) %></td></tr><% }) %></table></div></div>
+</div>
+<%- include('../partials/footer') %>
