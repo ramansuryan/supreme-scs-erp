@@ -12,7 +12,7 @@ function status(customerId, extra = 0, excludeGrId = null) {
   if (!c) return null;
   const t = h.today();
   const out = db.prepare('SELECT COALESCE(SUM(total - received),0) v, MIN(CASE WHEN total - received > 0.005 THEN due_date END) oldest_due FROM bills WHERE customer_id = ? AND cancelled = 0').get(customerId);
-  const unbilled = db.prepare(`SELECT COALESCE(SUM(total),0) v FROM grs WHERE customer_id = ? AND payment_type = 'TBB' AND bill_id IS NULL AND cancelled = 0 AND id != ?`).get(customerId, excludeGrId || 0).v;
+  const unbilled = db.prepare(`SELECT COALESCE(SUM(total),0) v FROM grs WHERE customer_id = ? AND payment_type = 'TBB' AND bill_id IS NULL AND acc_hold = 0 AND cancelled = 0 AND id != ?`).get(customerId, excludeGrId || 0).v;
   const exposure = h.r2(out.v + unbilled);
   const overdueDays = out.oldest_due && out.oldest_due < t ? h.daysBetween(out.oldest_due, t) : 0;
   const holdDays = (db.prepare('SELECT credit_overdue_days FROM company WHERE id = 1').get() || {}).credit_overdue_days || 0;

@@ -26,6 +26,7 @@ if not exist node_modules\express\package.json set NEEDINSTALL=1
 if not exist node_modules\better-sqlite3\package.json set NEEDINSTALL=1
 if not exist node_modules\exceljs\package.json set NEEDINSTALL=1
 if not exist node_modules\archiver\package.json set NEEDINSTALL=1
+if not exist node_modules\leaflet\package.json set NEEDINSTALL=1
 if "%NEEDINSTALL%"=="1" (
   echo  Installing components, this takes 1-3 minutes...
   call npm install --omit=dev

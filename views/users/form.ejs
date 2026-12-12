@@ -14,9 +14,18 @@
     <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control form-control-sm" name="phone" value="<%= row.phone || '' %>"></div>
     <div class="col-md-6"><label class="form-label">Email</label><input class="form-control form-control-sm" type="email" name="email" value="<%= row.email || '' %>"></div>
     <div class="col-md-6"><label class="form-label <%= row.id ? '' : 'req' %>"><%= row.id ? 'Reset password (leave blank to keep)' : 'Password (min 8)' %></label><input class="form-control form-control-sm" type="password" name="password" autocomplete="new-password"></div>
+    <div class="col-md-6"><label class="form-label">Computers this user may log in from</label><select class="form-select form-select-sm" name="device_check">
+      <option value="DEFAULT" <%= (row.device_check || 'DEFAULT') === 'DEFAULT' ? 'selected' : '' %>>As the company setting (Devices &amp; login security)</option>
+      <option value="ON" <%= row.device_check === 'ON' ? 'selected' : '' %>>Only computers the admin has approved</option>
+      <option value="OFF" <%= row.device_check === 'OFF' ? 'selected' : '' %>>Any computer or phone</option></select></div>
+    <div class="col-md-6"><label class="form-label">Code (OTP) at login</label><select class="form-select form-select-sm" name="otp_check">
+      <option value="DEFAULT" <%= (row.otp_check || 'DEFAULT') === 'DEFAULT' ? 'selected' : '' %>>As the company setting (OTP at login)</option>
+      <option value="ON" <%= row.otp_check === 'ON' ? 'selected' : '' %>>Always ask for a code</option>
+      <option value="OFF" <%= row.otp_check === 'OFF' ? 'selected' : '' %>>Never ask for a code</option></select><div class="form-text">The code goes to the phone (10-digit mobile) or email above.</div></div>
+    <% if (row.locked_until) { %><div class="col-md-6 small text-danger d-flex align-items-end">Locked until <%= row.locked_until %> after wrong passwords.</div><% } %>
     <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" id="act" <%= row.active ? 'checked' : '' %>><label class="form-check-label" for="act">Active</label></div></div>
   </div>
-  <p class="small text-muted mt-3 mb-0">Resetting an existing user's password requires a password change at next login. Newly created users can log in directly with the password set here.</p>
+  <p class="small text-muted mt-3 mb-0">The user will be asked to change a new or reset password at their next login.</p>
   <div class="mt-3"><button class="btn btn-primary">Save</button></div>
 </form></div></div>
 <%- include('../partials/footer') %>

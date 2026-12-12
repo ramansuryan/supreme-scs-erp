@@ -1,53 +1,19 @@
 <%- include('partials/header') %>
-<style>
-.pod-screen{min-height:calc(100vh - 44px);background:#fff;font-size:12px}.pod-tabs{height:34px;background:#777b80;border-bottom:1px solid #676b70;display:flex;align-items:flex-end;padding:0 8px}.pod-tabs a{color:#fff;text-decoration:none;background:#85898e;border:1px solid #676b70;border-bottom:0;margin-right:2px;padding:7px 16px}.pod-tabs a.active{background:#299bd7;border-color:#168bc9}.pod-filter{background:#e4e5e6;border-bottom:1px solid #aeb1b4;padding:7px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pod-filter label{display:flex;align-items:center;gap:5px;margin:0}.pod-input,.pod-select{height:26px;border:1px solid #9ea3a8;border-radius:2px;padding:2px 6px;background:#fff;font-size:12px}.pod-btn{height:30px;border:1px solid #0b84c8;border-radius:3px;background:#168ed0;color:#fff;font-weight:600;padding:3px 14px;text-decoration:none}.pod-btn.secondary{background:#777;color:#fff;border-color:#666}.pod-toolbar{background:#777b80;color:#fff;padding:6px 8px}.pod-table-wrap{overflow:auto;padding:7px}.pod-table{width:100%;border-collapse:collapse;min-width:900px}.pod-table th{background:#168ed0;color:#fff;border:1px solid #1680bc;padding:6px;text-align:left}.pod-table td{border:1px solid #d0d2d4;padding:5px}.pod-entry{max-width:1180px;margin:18px auto;padding:0 20px}.pod-grid{display:grid;grid-template-columns:140px 1fr 140px 1fr;gap:8px 10px;align-items:center}.pod-grid label{font-weight:600}.pod-grid em{color:#c00}.pod-grid input,.pod-grid select{height:28px;border:1px solid #9ea3a8;border-radius:2px;padding:3px 6px;width:100%}.pod-proofs{display:flex;gap:30px;align-items:flex-start;margin:12px 0}.pod-image{width:180px;height:150px;border:1px solid #ccc;display:flex;align-items:center;justify-content:center;background:#fafafa;overflow:hidden}.pod-image img{max-width:100%;max-height:100%}.pod-actions{display:flex;justify-content:center;gap:8px;margin:15px}.pod-actions button{min-width:90px}@media(max-width:800px){.pod-grid{grid-template-columns:110px 1fr}.pod-proofs{flex-wrap:wrap}}
-</style>
-<div class="pod-screen">
-  <div class="pod-tabs">
-    <a href="/pod?tab=search" class="<%= tab === 'search' ? 'active' : '' %>">Search</a>
-    <a href="/pod?tab=entry" class="<%= tab === 'entry' ? 'active' : '' %>">Entry</a>
-  </div>
-<% if (tab === 'search') { %>
-  <form class="pod-filter" method="get">
-    <input type="hidden" name="tab" value="search"><input type="hidden" name="show" value="all">
-    <% if (allBranches) { %><label>Branch<select class="pod-select" name="branch"><option value="">All Branches</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= Number(branchId) === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></label><% } %>
-    <label>From Date <input class="pod-input" type="date" name="from" value="<%= from %>"></label>
-    <label>To Date <input class="pod-input" type="date" name="to" value="<%= to %>"></label>
-    <button class="pod-btn">SHOW POD DETAILS</button>
-    <label style="margin-left:auto">Search <input class="pod-input" name="q" value="<%= q %>" placeholder="GR / consignee"></label>
-  </form>
-  <div class="pod-toolbar"><a class="pod-btn" href="/pod?tab=search&show=all&export=csv&from=<%= encodeURIComponent(from) %>&to=<%= encodeURIComponent(to) %>&branch=<%= branchId || '' %>&q=<%= encodeURIComponent(q) %>">Export to Excel</a></div>
-  <div class="pod-table-wrap"><table class="pod-table"><thead><tr><th>Branch Name</th><th>GR #</th><th>POD Date</th><th>Delivery Date</th><th>Consignee</th><th>Remarks</th><th>Action</th></tr></thead><tbody>
-  <% rows.forEach(g => { %><tr><td><%= g.dest_code %></td><td><a href="/pod?tab=entry&id=<%= g.id %>"><%= g.gr_no %></a></td><td><%= g.pod_date || '' %></td><td><%= g.delivered_at ? g.delivered_at.slice(0,10) : '' %></td><td><%= g.consignee_name %></td><td><%= g.pod_remarks || '' %></td><td><a class="pod-btn" href="/pod?tab=entry&id=<%= g.id %>">Edit POD</a></td></tr><% }) %>
-  <% if (!rows.length) { %><tr><td colspan="7" class="text-center text-muted py-4">No items to display</td></tr><% } %></tbody></table></div>
-<% } else { %>
-  <form class="pod-entry" method="get"><div class="pod-grid">
-    <% if (allBranches) { %><label>Branch</label><select name="branch" class="pod-select"><option value="">All Branches</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= selected ? (selected.dest_branch_id === b.id ? 'selected' : '') : (Number(branchId) === b.id ? 'selected' : '') %>><%= b.name %></option><% }) %></select><% } else { %><label>Branch</label><input value="<%= currentBranch ? currentBranch.name : '' %>" disabled><% } %>
-    <label>GR # <em>*</em></label><div style="display:flex;gap:5px"><input name="gr" value="<%= selected ? selected.gr_no : (q || '') %>" required><input type="hidden" name="tab" value="entry"><button class="pod-btn">Load</button></div>
-  </div></form>
-  <% if (selected) { %>
-  <form class="pod-entry" method="post" action="/pod/<%= selected.id %>?_csrf=<%= csrf %>" enctype="multipart/form-data">
-    <div class="pod-grid">
-      <label>GR Type <em>*</em></label><input value="<%= selected.payment_type %>" disabled><label>Booking Date</label><input value="<%= selected.gr_date %>" disabled>
-      <label>Customer <em>*</em></label><input value="<%= selected.customer_name || '' %>" disabled><label>Origin</label><input value="<%= selected.origin_name %>" disabled>
-      <label>Destination</label><input value="<%= selected.dest_name %>" disabled><label>Consignee</label><input value="<%= selected.consignee_name %>" disabled>
-      <label>Arrival Date</label><input type="date" value="<%= selected.delivered_at ? selected.delivered_at.slice(0,10) : '' %>" disabled><label>Delivery Date</label><input type="date" name="pod_date" value="<%= selected.pod_date || (selected.delivered_at ? selected.delivered_at.slice(0,10) : today) %>">
-      <label>Consignor</label><input value="<%= selected.consignor_name %>" disabled><label>POD Received Type <em>*</em></label><select name="pod_received_type"><option value="">--SELECT--</option><% ['POD','DIGITAL POD','COURIER','EMAIL','DIRECT DELIVERY'].forEach(v => { %><option value="<%= v %>" <%= selected.pod_received_type === v ? 'selected' : '' %>><%= v %></option><% }) %></select>
-      <label>Pkgs</label><input name="pod_received_packages" type="number" min="0" max="<%= selected.packages %>" value="<%= selected.pod_received_packages ?? selected.packages %>" style="width:100px"><label>Lost / Damaged</label><div><input name="pod_lost_packages" type="number" min="0" max="<%= selected.packages %>" value="<%= selected.pod_lost_packages || 0 %>" style="width:95px;display:inline"> / <input name="pod_damaged_packages" type="number" min="0" max="<%= selected.packages %>" value="<%= selected.pod_damaged_packages || 0 %>" style="width:95px;display:inline"></div>
-      <label>Received By <em>*</em></label><input name="received_by" value="<%= selected.delivered_to || '' %>" required><label>Delivery Boy Name</label><input name="pod_delivery_by" value="<%= selected.pod_delivery_by || '' %>">
-      <label>Designation / Relation</label><input name="pod_relation" value="<%= selected.pod_relation || '' %>"><label>Mobile</label><input name="mobile" value="<%= selected.consignee_phone || '' %>">
-      <label>GRN Number</label><input name="pod_grn_no" value="<%= selected.pod_grn_no || '' %>"><label>Consignee Email</label><input name="consignee_email" type="email" value="<%= selected.consignee_email || '' %>">
-    </div>
-    <div class="pod-proofs"><div><label>With Sign</label> <input type="checkbox" name="pod_with_sign" <%= selected.pod_with_sign ? 'checked' : '' %>><label class="ms-3">With Stamp</label> <input type="checkbox" name="pod_with_stamp" <%= selected.pod_with_stamp ? 'checked' : '' %>><label class="ms-3">Direct Delivery</label> <input type="checkbox" name="pod_direct_delivery" <%= selected.pod_direct_delivery ? 'checked' : '' %>></div>
-      <div><label>ID Proof</label><select name="pod_id_proof_type" class="pod-select"><option value="">SELECT</option><% ['Aadhaar','PAN','Driving Licence','Voter ID','Passport','Other'].forEach(v => { %><option value="<%= v %>" <%= selected.pod_id_proof_type === v ? 'selected' : '' %>><%= v %></option><% }) %></select><input name="pod_id_proof_no" class="pod-input" value="<%= selected.pod_id_proof_no || '' %>" placeholder="ID number"></div>
-      <div><label>Proof Image</label><div class="pod-image"><% if (selected.pod_file) { %><img src="/pod/<%= selected.id %>/file" alt="POD"><% } else { %><i class="bi bi-person" style="font-size:72px;color:#555"></i><% } %></div><input type="file" name="pod_file" accept=".jpg,.jpeg,.png,.pdf" class="pod-input mt-1" style="width:180px"></div>
-    </div>
-    <label>Remarks</label><textarea name="pod_remarks" class="pod-input" style="width:100%;height:70px"><%= selected.pod_remarks || '' %></textarea>
-    <div class="pod-actions"><button class="pod-btn" type="submit">SAVE</button><a class="pod-btn secondary" href="/pod?tab=entry">CLEAR</a><% if (selected.pod_file) { %><button class="pod-btn secondary" formaction="/pod/<%= selected.id %>/file-delete?_csrf=<%= csrf %>" formmethod="post">DELETE POD IMAGE</button><% } %></div>
-  </form>
-  <form class="pod-entry" method="post" action="/pod/<%= selected.id %>/docs?_csrf=<%= csrf %>" enctype="multipart/form-data"><label>Add Other Documents</label><input type="file" name="docs" multiple accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.doc,.docx" class="pod-input"><button class="pod-btn ms-2">ADD OTHER DOCUMENTS</button></form>
-  <% if (podDocs.length) { %><div class="pod-entry"><strong>Attached documents:</strong> <% podDocs.forEach(d => { %><a class="ms-2" href="/docs/file/<%= d.id %>" target="_blank"><%= d.original_name %></a><% }) %></div><% } %>
-  <% } else { %><div class="pod-entry text-muted">Enter a valid delivered GR number and press Load.</div><% } %>
-<% } %>
-</div>
+<div class="page-head"><h1>POD Entry</h1>
+<form class="d-flex gap-1" method="get"><input class="form-control form-control-sm" name="q" value="<%= q %>" placeholder="GR / consignee">
+<select class="form-select form-select-sm" name="show"><option value="pending">Pending POD</option><option value="all" <%= show === 'all' ? 'selected' : '' %>>All delivered</option></select>
+<button class="btn btn-sm btn-outline-secondary">Search</button></form></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>GR no.</th><th>Route</th><th>Billing party</th><th>Consignee</th><th>Delivered</th><th>POD</th><% if (can('ops')) { %><th style="min-width:520px">Record POD</th><% } %></tr></thead>
+<tbody><% rows.forEach(g => { %><tr>
+  <td><a href="/gr/<%= g.id %>"><%= g.gr_no %></a></td><td><%= g.origin_code %> → <%= g.dest_code %></td><td><%= g.customer_name || '' %></td><td><%= g.consignee_name %></td>
+  <td class="small"><%= g.delivered_at %><br><%= g.delivered_to || '' %></td>
+  <td><%- include('partials/status', { s: g.pod_status }) %> <% if (g.pod_file) { %><a href="/pod/<%= g.id %>/file" target="_blank" class="small">file</a><% } %></td>
+  <% if (can('ops')) { %><td><form method="post" action="/pod/<%= g.id %>?_csrf=<%= csrf %>" enctype="multipart/form-data" class="d-flex gap-1">
+    <input type="date" class="form-control form-control-sm" style="width:140px" name="pod_date" value="<%= g.pod_date || today %>">
+    <input class="form-control form-control-sm" name="pod_remarks" placeholder="Remarks" value="<%= g.pod_remarks || '' %>">
+    <input type="file" class="form-control form-control-sm" name="pod_file" accept=".jpg,.jpeg,.png,.pdf">
+    <button class="btn btn-sm btn-success">Save</button></form></td><% } %>
+</tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="7" class="text-center text-muted py-4">Nothing pending.</td></tr><% } %></tbody></table></div></div>
 <%- include('partials/footer') %>

@@ -1,26 +1,44 @@
 <%- include('../partials/header') %>
-<div class="page-head"><h1>Prepare Freight Payment Advice</h1><a class="btn btn-sm btn-outline-secondary" href="/fpa">Back</a></div>
-<form class="card card-body mb-3 py-2" method="get"><div class="row g-2 align-items-end">
-<div class="col-md-5"><label class="form-label req">Lorry owner / broker</label><select class="form-select form-select-sm" name="vendor_id" required><option value="">—</option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= vendor && vendor.id === v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select></div>
-<div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="pod_only" value="1" id="po" <%= podOnly ? 'checked' : '' %>><label class="form-check-label small" for="po">Only challans whose PODs are all received</label></div></div>
-<div class="col-md-3"><button class="btn btn-sm btn-secondary w-100">Show challans</button></div></div></form>
-<% if (vendor) { %>
-<% if (!vendor.bank_ac || !vendor.bank_ifsc) { %><div class="alert alert-warning small">Bank account / IFSC of <%= vendor.name %> is missing. <a href="/masters/vendors/<%= vendor.id %>">Add it</a> before payment, so that the bank advice is complete.</div><% } %>
-<form method="post" action="/fpa/new" id="fpaForm"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="vendor_id" value="<%= vendor.id %>">
-<div class="card"><div class="card-header d-flex justify-content-between flex-wrap gap-2"><span>Payable challans of <b><%= vendor.name %></b> (<%= lhcs.length %>)</span>
-<span class="small">Selected <b data-count="f">0</b> · Payable ₹ <b id="fpaTotal">0.00</b></span></div>
-<div class="table-responsive"><table class="table table-sm mb-0 align-middle">
-<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="f"></th><th>LHC</th><th>Date</th><th>Vehicle</th><th>Route</th><th class="num">Net payable</th><th class="num">Already paid</th><th class="num">Outstanding</th><th>POD</th><th style="width:110px">Deduction ₹</th><th style="width:190px">Reason</th></tr></thead><tbody>
-<% lhcs.forEach(l => { %><tr><td><input type="checkbox" class="form-check-input" name="lhc_ids" value="<%= l.id %>" data-group="f" data-out="<%= l.outstanding %>" data-rate="<%= l.tds_rate %>" data-row="<%= l.id %>"></td>
-<td><a href="/lhc/<%= l.id %>" target="_blank"><%= l.lhc_no %></a><div class="small text-muted"><%= l.manifest_no || '' %></div></td><td><%= h.fmtDate(l.lhc_date) %></td><td><%= l.vehicle_no || '' %></td><td><%= l.from_code || '' %> → <%= l.to_code || '' %></td>
-<td class="num"><%= h.money(l.net_payable) %></td><td class="num"><%= h.money(l.advance_paid + l.balance_paid) %></td><td class="num fw-semibold"><%= h.money(l.outstanding) %></td>
-<td class="small <%= l.podsOk ? 'text-success' : 'text-danger' %>"><%= l.manifest_id ? l.pods + '/' + l.grs : 'n/a' %></td>
-<td><input type="number" min="0" step="0.01" class="form-control form-control-sm text-end" name="ded_<%= l.id %>" data-ded="<%= l.id %>" <%= l.balance_paid > 0 ? 'disabled title="Balance payment started"' : '' %>></td>
-<td><input class="form-control form-control-sm" name="why_<%= l.id %>" placeholder="Shortage, damage, late…"></td></tr><% }) %>
-<% if (!lhcs.length) { %><tr><td colspan="11" class="text-muted text-center py-4">No payable challans for this lorry owner<%= podOnly ? ' with all PODs received' : '' %>.</td></tr><% } %></tbody></table></div></div>
-<div class="row g-2 mt-2 align-items-end"><div class="col-md-2"><label class="form-label">FPA date</label><input type="date" class="form-control form-control-sm" name="fpa_date" value="<%= today %>"></div>
-<div class="col-md-6"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks"></div>
-<div class="col-md-4"><button class="btn btn-primary">Prepare FPA (send for approval)</button></div></div>
-<p class="small text-muted mt-2">Deductions reduce the lorry hire, and TDS is worked out again on the lower amount, so the payable falls by the deduction less its TDS. They are applied to the challans when the FPA is approved.</p>
-</form><% } %>
+<div class="gt-look">
+<%- include('_tabs', { tab: 'entry' }) %>
+<div class="gt-panel">
+<form method="get" action="/fpa/new" class="gt-form">
+  <label>FPA #</label><span></span><input class="form-control" disabled>
+  <label>FPA Date</label><span class="gt-star">*</span><input type="date" class="form-control" name="fpa_date" value="<%= f.fpaDate %>">
+  <label>LHC Type</label><span></span><select class="form-select" name="lhc_type" style="max-width:150px"><% ['ADVANCE','BALANCE'].forEach(t => { %><option <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %></select>
+  <label>Branch</label><span class="gt-star">*</span><div class="gt-pair"><select class="form-select" name="branch_id"><option value=""></option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= f.branchId === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select><label class="text-nowrap ms-1"><input type="checkbox" class="form-check-input" name="all_branches" value="1" <%= f.allBranches ? 'checked' : '' %>> ALL</label></div>
+  <label>Vendor</label><span class="gt-star">*</span><select class="form-select" name="vendor_id"><option value=""></option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= vendor && vendor.id === v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select>
+  <label>Period</label><span class="gt-star">*</span><div class="gt-pair"><input type="date" class="form-control" name="from" value="<%= f.from %>"><input type="date" class="form-control" name="to" value="<%= f.to %>"></div>
+  <label>Vehicle #</label><span></span><input class="form-control text-uppercase" name="vehicle" value="<%= f.vehicle %>">
+  <span></span><span></span><% if (f.type === 'BALANCE') { %><label class="small"><input type="checkbox" class="form-check-input" name="pod_only" value="1" <%= podOnly ? 'checked' : '' %>> Only challans whose PODs are all received</label><% } else { %><span></span><% } %>
+  <span></span><span></span><div><button class="btn btn-gt">Show LHC</button></div>
+</form>
+<% if (vendor && !shown) { %><div class="alert alert-warning small mx-1">Choose a branch, or tick ALL.</div><% } %>
+<% if (shown && (!vendor.bank_ac || !vendor.bank_ifsc)) { %><div class="alert alert-warning small mx-1 py-2">Bank account / IFSC of <%= vendor.name %> is missing. <a href="/masters/vendors/<%= vendor.id %>">Add it</a> before payment, so that the bank advice is complete.</div><% } %>
+<form method="post" action="/fpa/new" id="fpaForm"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="vendor_id" value="<%= vendor ? vendor.id : '' %>"><input type="hidden" name="lhc_type" value="<%= f.type %>"><input type="hidden" name="fpa_date" value="<%= f.fpaDate %>">
+<div class="gt-grid" data-pager>
+  <div class="gt-toolbar"><div class="d-flex align-items-center gap-3">
+    <% if (shown) { %><a class="btn btn-gt text-none" style="text-transform:none" href="/fpa/new.xlsx?<%= new URLSearchParams({ lhc_type: f.type, vendor_id: vendor.id, branch_id: f.branchId || '', all_branches: f.allBranches ? '1' : '', from: f.from, to: f.to, vehicle: f.vehicle, pod_only: podOnly ? '1' : '' }).toString() %>">Export to Excel</a><% } else { %><span class="btn btn-gt disabled" style="text-transform:none">Export to Excel</span><% } %>
+    <% if (shown) { %><span class="gt-sum"><%= f.type === 'ADVANCE' ? 'Advance' : 'Balance' %> payable · Selected <b data-count="f">0</b> · Payable ₹ <b id="fpaTotal">0.00</b></span><% } %></div>
+    <div class="gt-search"><input placeholder="search..." data-pager-search><button type="button" class="btn btn-gt"><i class="bi bi-search"></i> Search</button></div></div>
+  <div class="table-responsive"><table class="gt-table">
+  <thead><tr><th>S#</th><th><input type="checkbox" class="form-check-input" data-check-all="f"> All</th><th>LHC #</th><th>LHC Date</th><th>Branch</th><th>To Station</th><th>Vehicle Number</th><th class="num">Gross Wt</th><th class="num">Charge Wt</th><th class="num">LHC Amount</th>
+    <% if (f.type === 'ADVANCE') { %><th class="num">Advance</th><th class="num">Advance Payable</th><% } else { %><th class="num">Paid Before</th><th class="num">Balance Payable</th><th>POD</th><th style="width:105px">Deduction ₹</th><th style="width:170px">Reason</th><% } %></tr></thead><tbody>
+  <% lhcs.forEach((l, i) => { %><tr data-pager-row><td><%= i + 1 %></td><td><input type="checkbox" class="form-check-input" name="lhc_ids" value="<%= l.id %>" data-group="f" data-out="<%= l.payable %>" data-rate="<%= f.type === 'ADVANCE' ? 0 : l.tds_rate %>" data-row="<%= l.id %>"></td>
+    <td><a href="/lhc/<%= l.id %>" target="_blank"><%= l.lhc_no %></a></td><td><%= h.fmtDate(l.lhc_date) %></td><td><%= l.from_name || '' %></td><td><%= l.to_name || '' %></td><td><%= l.vehicle_no || '' %></td>
+    <td class="num"><%= l.gross_wt ? h.money(l.gross_wt).replace(/\.00$/, '') : '' %></td><td class="num"><%= l.charge_wt ? h.money(l.charge_wt).replace(/\.00$/, '') : '' %></td><td class="num"><%= h.money(l.lhc_amount) %></td>
+    <% if (f.type === 'ADVANCE') { %><td class="num"><%= h.money(l.advance_amount) %></td><td class="num fw-semibold"><%= h.money(l.payable) %></td>
+    <% } else { %><td class="num"><%= h.money(l.advance_paid + l.balance_paid) %></td><td class="num fw-semibold"><%= h.money(l.payable) %></td>
+    <td class="<%= l.podsOk ? 'text-success' : 'text-danger' %>"><%= l.manifest_id ? l.pods + '/' + l.grs : 'n/a' %></td>
+    <td><input type="number" min="0" step="0.01" class="form-control form-control-sm text-end" name="ded_<%= l.id %>" data-ded="<%= l.id %>" <%= l.balance_paid > 0 ? 'disabled title="Balance payment started"' : '' %>></td>
+    <td><input class="form-control form-control-sm" name="why_<%= l.id %>" placeholder="Shortage, damage, late…"></td><% } %></tr><% }) %>
+  <% if (!lhcs.length) { %><tr><td colspan="17" style="background:#a9c5ef">&nbsp;<%= shown ? `No ${f.type.toLowerCase()} payable for this vendor, branch and period${podOnly ? ' with all PODs received' : ''}.` : '' %></td></tr><% } %></tbody></table></div>
+  <%- include('_pager') %>
+</div>
+<% if (shown && lhcs.length) { %>
+<div class="gt-form" style="grid-template-columns:110px 14px minmax(0,1fr) 200px;padding-top:16px"><label>Remarks</label><span></span><input class="form-control" name="remarks"><button class="btn btn-gt">Save</button></div>
+<p class="gt-note"><% if (f.type === 'ADVANCE') { %>An advance FPA pays only the agreed advance of each challan; the vehicle need not have arrived. Deductions are made later on the balance.<% } else { %>A balance FPA pays what is left on each challan (including any advance not yet paid). Only challans whose vehicle has arrived are listed. Deductions reduce the lorry hire and TDS is worked out again on the lower amount; they are applied when the FPA is approved.<% } %> After saving, the FPA goes for approval.</p>
+<% } %>
+</form>
+</div></div>
 <%- include('../partials/footer') %>

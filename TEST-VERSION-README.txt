@@ -42,7 +42,21 @@ Things to try
     ops.del (demo123) to see it blocked; as admin you can override with a reason.
   - Accounts → Credit / Debit Notes: one approved credit note and one debit note. Raise another
     from any bill ("Raise credit note" on the bill page); GSTR-1 shows them in Table 9B.
-  - Accounts → E-invoice: download the JSON of a bill, paste any 64-letter IRN back, and print
+  - Accounts → E-invoice: the ERP is connected to a SIMULATOR of the government portal (nothing is sent).
+    Tick bills and press 'Generate IRN on portal'; open a bill to see the IRN, QR code, 'Fetch from portal' and
+    'Cancel IRN'. IRNs from the simulator are marked 'test IRN'.
+  - Operations → E-way bill Part B: e-way bills waiting for the vehicle; tick and update on the (simulated)
+    portal. One e-way bill (300000000000) is set up as cancelled on the portal, to show a refusal. Create a
+    manifest: 'Update Part B of the e-way bills on the portal' is ticked and runs on despatch.
+  - Operations → E-way bills expiring: three e-way bills expire tonight (two on the road, one in a godown).
+    Type a remark and press 'Extend all ticked' once. Before 4 PM they are queued and the ERP extends them
+    itself at 4:05 PM (keep the test version running); after 4 PM they are extended at once.
+  - Operations → Vehicle tracking (Simulator): one truck has been on the road from Delhi since this morning —
+    open it for the map, trail, km run and km left. Start another from a manifest ('Track this vehicle'); use
+    a mobile ending 0000 to see a driver refusing consent, or 1111 for a phone out of coverage. (Map tiles need
+    internet.)
+  - Admin → Government portals (API): the connection settings, API users per GSTIN, Test button, and the
+    portal call log.
     the bill to see the IRN and QR code.
   - Admin → Roles & rights: untick a right for Operations and log in as ops.del to see the menu change.
   - Admin → Import data: download a template, fill a few rows, upload and check the preview.

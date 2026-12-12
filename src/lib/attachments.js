@@ -20,19 +20,17 @@ const MAX = 10 * 1024 * 1024;
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX, files: 10 },
   fileFilter: (req, f, cb) => cb(null, !!TYPES[path.extname(f.originalname).toLowerCase()]) });
-const uploadAny = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX, files: 10 },
-  fileFilter: (req, f, cb) => cb(TYPES[path.extname(f.originalname).toLowerCase()] ? null : Object.assign(new Error('Choose a supported document file.'), { code: 'UNSUPPORTED_FILE_TYPE' }), !!TYPES[path.extname(f.originalname).toLowerCase()]) });
-const uploadError = (err) => {
-  const m = err.code === 'LIMIT_FILE_SIZE' ? 'A file is larger than 10 MB.' : err.code === 'LIMIT_FILE_COUNT' ? 'Attach up to 10 files at a time.' :
-    err.code === 'UNSUPPORTED_FILE_TYPE' ? 'Choose a PDF, image, Excel or Word file.' : 'Could not read the attached file.';
-  return Object.assign(new Error(m), { userMessage: m, status: 400 });
-};
 // multer middleware that turns its errors into readable messages
 const accept = (field = 'docs') => (req, res, next) => upload.array(field, 10)(req, res, (err) => {
   if (!err) return next();
-  next(uploadError(err));
+  const m = err.code === 'LIMIT_FILE_SIZE' ? 'A file is larger than 10 MB.' : err.code === 'LIMIT_FILE_COUNT' ? 'Attach up to 10 files at a time.' : 'Could not read the attached file.';
+  next(Object.assign(new Error(m), { userMessage: m, status: 400 }));
 });
-const acceptAny = () => (req, res, next) => uploadAny.any()(req, res, (err) => next(err ? uploadError(err) : null));
+const acceptAny = () => (req, res, next) => upload.any()(req, res, (err) => {
+  if (!err) return next();
+  const m = err.code === 'LIMIT_FILE_SIZE' ? 'A file is larger than 10 MB.' : err.code === 'LIMIT_FILE_COUNT' ? 'Attach up to 10 files at a time.' : 'Could not read the attached file.';
+  next(Object.assign(new Error(m), { userMessage: m, status: 400 }));
+});
 const rejected = (files) => (files || []).length; // files dropped by the filter never reach req.files
 const cleanName = (n) => String(n || 'document').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(-120);
 

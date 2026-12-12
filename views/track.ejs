@@ -9,6 +9,7 @@
   <h2 class="h5"><%= g.gr_no %></h2>
   <p class="mb-2"><%= g.origin_city || g.origin_name %> → <%= g.dest_city || g.dest_name %> · <%= g.packages %> packages · booked <%= h.fmtDate(g.gr_date) %></p>
   <p class="fs-5 fw-bold text-<%= g.status === 'DELIVERED' ? 'success' : 'primary' %>"><%= g.cancelled ? 'Cancelled' : g.status.replace(/_/g, ' ') %></p>
+  <% if (live) { %><p class="small">Vehicle last seen: <b><%= live.place %></b> at <%= live.at %></p><% } %>
   <ul class="timeline mb-0"><% events.forEach(e => { %><li><b><%= e.event.replace(/_/g, ' ') %></b> <span class="text-muted small"><%= e.at %></span><div class="small"><%= e.branch_name || '' %></div></li><% }) %></ul>
 </div></div><% } %>
 </div></body></html>

@@ -5,6 +5,8 @@ const ExcelJS = require('exceljs');
 const db = require('../db');
 const h = require('../lib/helpers');
 const ei = require('../lib/einvoice');
+const eapi = require('../lib/einvoice-api');
+const gov = require('../lib/gov-api');
 const { requirePerm, userError } = require('../lib/auth');
 
 router.use(requirePerm('einvoice'));
@@ -15,7 +17,7 @@ router.get('/', (req, res) => {
   const [from, to] = range(req.query);
   const docs = ei.documents(from, to).map((d) => ({ ...d, issues: ei.build(d).issues }));
   const company = db.prepare('SELECT einvoice_enabled FROM company WHERE id = 1').get();
-  res.render('einvoice', { title: 'E-invoice (IRN)', docs, from, to, enabled: company.einvoice_enabled });
+  res.render('einvoice', { title: 'E-invoice (IRN)', docs, from, to, enabled: company.einvoice_enabled, api: gov.config('EINV').mode, MODE: gov.MODE, CANCEL_REASON: eapi.CANCEL_REASON });
 });
 router.post('/settings', requirePerm('users'), (req, res) => {
   db.prepare('UPDATE company SET einvoice_enabled = ? WHERE id = 1').run(req.body.enabled ? 1 : 0);
@@ -68,5 +70,41 @@ router.post('/import', upload.single('file'), async (req, res, next) => {
     req.flash(ok ? 'success' : 'error', `${ok} IRNs saved.${missing.length ? ' Not found in the ERP: ' + missing.join(', ') : ''}`);
     res.redirect('/einvoice');
   } catch (e) { next(e.userMessage ? e : userError('Could not read the file: ' + e.message)); }
+});
+// ---------- straight to the IRP through the API ----------
+const back = (req, fallback) => { const r = req.get('referer') || ''; return /^https?:\/\/[^/]+\/(einvoice|billing|notes)\b/.test(r) ? r : fallback; };
+const docLink = (kind, id) => (kind === 'BILL' ? '/billing/' + id : '/notes/' + id);
+const flashResult = (req, r, what) => {
+  if (r.ok.length) req.flash('success', `${what}: ${r.ok.length} done — ${r.ok.map((x) => `${x.doc}${x.duplicate ? ' (already on the portal, IRN taken back)' : ''}`).join(', ')}.`);
+  if (r.failed.length) req.flash('error', `${r.failed.length} not done — ${r.failed.map((x) => `${x.doc}: ${x.error}`).join(' | ')}`);
+};
+router.post('/generate', async (req, res) => {
+  const want = [].concat(req.body.doc || []).map((x) => { const [kind, id] = String(x).split(':'); return { kind, id: Number(id) }; }).filter((x) => ['BILL', 'NOTE'].includes(x.kind) && x.id);
+  if (!want.length) throw userError('Tick the documents to send.');
+  if (want.length > 100) throw userError('Send at most 100 documents at a time.');
+  const r = await eapi.generateMany(want, { userId: req.session.user.id });
+  h.audit(req, 'EINV_API_GENERATE', 'bills', null, { ok: r.ok.map((x) => x.doc), failed: r.failed });
+  flashResult(req, r, 'IRN generated'); res.redirect(back(req, '/einvoice'));
+});
+const one = (kind) => { if (!['BILL', 'NOTE'].includes(kind)) throw userError('Not found', 404); return kind; };
+router.post('/:kind/:id/generate', async (req, res) => {
+  const kind = one(req.params.kind); const r = await eapi.generateMany([{ kind, id: Number(req.params.id) }], { userId: req.session.user.id });
+  h.audit(req, 'EINV_API_GENERATE', kind === 'BILL' ? 'bills' : 'credit_notes', Number(req.params.id), { ok: r.ok.length, failed: r.failed });
+  flashResult(req, r, 'IRN generated'); res.redirect(back(req, docLink(kind, req.params.id)));
+});
+router.post('/:kind/:id/refresh', async (req, res) => {
+  const kind = one(req.params.kind);
+  try { const r = await eapi.refresh(kind, Number(req.params.id), { userId: req.session.user.id }); req.flash('success', r.cancelled ? `${r.doc}: the IRN is cancelled on the portal; recorded.` : `${r.doc}: IRN details and QR code fetched from the portal.`); }
+  catch (e) { if (!(e instanceof gov.ApiError)) throw e; req.flash('error', e.message); }
+  res.redirect(back(req, docLink(kind, req.params.id)));
+});
+router.post('/:kind/:id/cancel', async (req, res) => {
+  const kind = one(req.params.kind);
+  try {
+    const r = await eapi.cancel(kind, Number(req.params.id), Number(req.body.reason), req.body.remark, { userId: req.session.user.id });
+    h.audit(req, 'EINV_API_CANCEL', kind === 'BILL' ? 'bills' : 'credit_notes', Number(req.params.id), { reason: req.body.reason, remark: req.body.remark });
+    req.flash('success', `${r.doc}: IRN cancelled on the portal${r.cancelDate ? ' at ' + r.cancelDate : ''}. The document number cannot be used for a new IRN; ${kind === 'BILL' ? 'cancel the bill and raise a new one if needed' : 'raise a new note if needed'}.`);
+  } catch (e) { if (!(e instanceof gov.ApiError)) throw e; req.flash('error', e.message); }
+  res.redirect(back(req, docLink(kind, req.params.id)));
 });
 module.exports = router;

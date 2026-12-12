@@ -11,22 +11,13 @@
         <td><b>Consignee:</b> <%= g.consignee_name %><br><%= g.consignee_address || '' %><br>GSTIN: <%= g.consignee_gstin || '—' %> · Ph: <%= g.consignee_phone || '' %></td></tr>
   </table>
   <table class="mt-2">
-    <tr><th>Packages</th><th>Content</th><th>Packing</th><th>Actual wt</th><th>Volumetric wt</th><th>Charged wt</th></tr>
-    <% g.packageRows.forEach((p) => { %><tr><td><%= p.packages || 0 %></td><td><%= p.content || '' %></td><td><%= p.packing || '' %></td><td><%= p.actual_weight || 0 %> kg</td><td><%= p.volumetric_weight || 0 %> kg</td><td><%= p.charged_weight || 0 %> kg</td></tr><% }) %>
-  </table>
-  <table class="mt-2">
-    <tr><th>Invoice #</th><th>Date</th><th>Value</th><th>E-way bill #</th><th>E-way bill date</th><th>Valid upto</th></tr>
-    <% g.invoiceRows.forEach((i) => { %><tr><td><%= i.invoice_no || '' %></td><td><%= i.invoice_date ? h.fmtDate(i.invoice_date) : '' %></td><td>₹<%= h.money(i.value || 0) %></td><td><%= i.ewaybill_no || '' %></td><td><%= i.ewaybill_date ? h.fmtDate(i.ewaybill_date) : '' %></td><td><%= i.valid_upto ? h.fmtDate(i.valid_upto) : '' %></td></tr><% }) %>
-  </table>
-  <table class="mt-2">
-    <tr><th>Pickup / delivery</th><th>Service / load</th><th>Vehicle / route</th><th>Private mark / PO</th><th>COD / Insurance</th></tr>
-    <tr><td><%= g.pickup_from || g.origin_name %> / <%= g.delivery_point || g.dest_name %></td><td><%= g.service_product || '—' %> / <%= g.load_type || '—' %></td><td><%= g.vehicle_number || '—' %> / <%= g.route || '—' %></td><td><%= g.private_mark_seal || '—' %> / <%= g.po_reference || '—' %></td><td><%= g.cod_required ? '₹' + h.money(g.cod_amount) : 'No' %> / ₹<%= h.money(g.insurance_amount) %></td></tr>
+    <tr><th>Packages</th><th>Description</th><th>Actual wt</th><th>Charged wt</th><th>Invoice no.</th><th>Invoice value</th><th>E-way bill</th></tr>
+    <tr><td><%= g.packages %></td><td><%= g.goods_desc || '' %></td><td><%= g.actual_weight %> kg</td><td><%= g.charged_weight %> kg</td><td><%= g.invoice_no || '' %></td><td>₹<%= h.money(g.invoice_value) %></td><td><%= g.ewaybill_no || '' %></td></tr>
   </table>
   <table class="mt-2"><tr>
     <td style="width:55%"><b>Payment:</b> <%= PAYMENT_TYPES[g.payment_type] %><br><b>Billing party:</b> <%= g.customer_name || '—' %><br>
       <b>GST payable by:</b> <%= g.gst_paid_by %><%= g.gst_paid_by !== 'TRANSPORTER' ? ' under reverse charge' : '' %><br>
       <% if (g.remarks) { %><b>Remarks:</b> <%= g.remarks %><br><% } %>
-      <% if (g.special_instruction) { %><b>Special instruction:</b> <%= g.special_instruction %><br><% } %>
       <div class="small mt-2" style="white-space:pre-line"><%= company.terms %></div></td>
     <td><table>
       <% if (g.payment_type === 'TBB' && copy === 'CONSIGNEE COPY') { %><tr><td colspan="2" class="text-center">FREIGHT: TBB</td></tr><% } else { %>

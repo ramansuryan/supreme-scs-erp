@@ -95,7 +95,6 @@ CREATE TABLE IF NOT EXISTS grs (
   status TEXT NOT NULL DEFAULT 'BOOKED',
   delivered_at TEXT, delivered_to TEXT,
   pod_status TEXT NOT NULL DEFAULT 'PENDING', pod_date TEXT, pod_remarks TEXT, pod_file TEXT,
-  pod_received_packages INTEGER, pod_lost_packages INTEGER DEFAULT 0, pod_damaged_packages INTEGER DEFAULT 0,
   bill_id INTEGER REFERENCES bills(id),
   remarks TEXT, cancelled INTEGER NOT NULL DEFAULT 0, cancel_reason TEXT,
   created_by INTEGER REFERENCES users(id), created_at TEXT DEFAULT (datetime('now','localtime'))
@@ -182,102 +181,5 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at TEXT DEFAULT (datetime('now','localtime'))
 );
 `);
-
-const grColumns = db.prepare('PRAGMA table_info(grs)').all();
-if (!grColumns.some((c) => c.name === 'pod_received_packages')) {
-  db.exec('ALTER TABLE grs ADD COLUMN pod_received_packages INTEGER');
-}
-if (!grColumns.some((c) => c.name === 'pod_lost_packages')) {
-  db.exec('ALTER TABLE grs ADD COLUMN pod_lost_packages INTEGER NOT NULL DEFAULT 0');
-}
-if (!grColumns.some((c) => c.name === 'pod_damaged_packages')) {
-  db.exec('ALTER TABLE grs ADD COLUMN pod_damaged_packages INTEGER NOT NULL DEFAULT 0');
-}
-
-const grExtraColumns = {
-  booking_time: 'TEXT',
-  pickup_from: 'TEXT',
-  delivery_point: 'TEXT',
-  export_goods: 'INTEGER NOT NULL DEFAULT 0',
-  collection_account: 'TEXT',
-  department: 'TEXT',
-  consignor_phone: 'TEXT',
-  consignor_email: 'TEXT',
-  consignee_email: 'TEXT',
-  consignor_dealer_code: 'TEXT',
-  consignee_dealer_code: 'TEXT',
-  consignor_city: 'TEXT',
-  consignor_state: 'TEXT',
-  consignee_city: 'TEXT',
-  consignee_state: 'TEXT',
-  iec_code: 'TEXT',
-  bank_ad_no: 'TEXT',
-  private_mark_seal: 'TEXT',
-  po_reference: 'TEXT',
-  service_product: 'TEXT',
-  delivery_type: 'TEXT',
-  load_type: 'TEXT',
-  vehicle_number: 'TEXT',
-  vehicle_type: 'TEXT',
-  route: 'TEXT',
-  distance_km: 'REAL DEFAULT 0',
-  cod_required: 'INTEGER NOT NULL DEFAULT 0',
-  cod_amount: 'REAL DEFAULT 0',
-  insurance_amount: 'REAL DEFAULT 0',
-  special_instruction: 'TEXT',
-  supplementary_bill_no: 'TEXT',
-  invoice_date: 'TEXT',
-  volumetric_weight: 'REAL DEFAULT 0',
-  packing_type: 'TEXT',
-  shipping_date: 'TEXT',
-  expected_delivery_date: 'TEXT',
-  job_no: 'TEXT',
-  cc_attached: 'INTEGER NOT NULL DEFAULT 0',
-  mawb_no: 'TEXT',
-  mawb_packages: 'INTEGER DEFAULT 0',
-  freight_on: 'TEXT',
-  manual_freight: 'INTEGER NOT NULL DEFAULT 0',
-  print_after_save: 'INTEGER NOT NULL DEFAULT 0',
-  invoice_details_json: 'TEXT',
-  package_details_json: 'TEXT',
-  consignor_pin: 'TEXT',
-  consignee_pin: 'TEXT',
-  insurance_policy: 'TEXT',
-  mother_bags: 'INTEGER DEFAULT 0',
-  mother_bag_weight: 'REAL DEFAULT 0',
-  ncv: 'INTEGER NOT NULL DEFAULT 0',
-  consignor_gst_type: 'TEXT DEFAULT \'GSTIN\'',
-  consignee_gst_type: 'TEXT DEFAULT \'GSTIN\'',
-  void_shipment: 'INTEGER NOT NULL DEFAULT 0',
-  shipment_no: 'TEXT',
-  mkt_executive: 'TEXT',
-  input_dimensions: 'INTEGER NOT NULL DEFAULT 0',
-  input_multiple_rate: 'INTEGER NOT NULL DEFAULT 0',
-  pod_received_type: 'TEXT',
-  pod_delivery_by: 'TEXT',
-  pod_relation: 'TEXT',
-  pod_grn_no: 'TEXT',
-  pod_id_proof_type: 'TEXT',
-  pod_id_proof_no: 'TEXT',
-  pod_with_sign: 'INTEGER NOT NULL DEFAULT 0',
-  pod_with_stamp: 'INTEGER NOT NULL DEFAULT 0',
-  pod_direct_delivery: 'INTEGER NOT NULL DEFAULT 0',
-};
-const grColumnsNow = db.prepare('PRAGMA table_info(grs)').all();
-for (const [column, definition] of Object.entries(grExtraColumns)) {
-  if (!grColumnsNow.some((c) => c.name === column)) db.exec(`ALTER TABLE grs ADD COLUMN ${column} ${definition}`);
-}
-
-for (const [table, column] of [['manifests', 'metadata_json'], ['manifests', 'arrival_json'], ['lhcs', 'details_json']]) {
-  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
-  }
-}
-if (!db.prepare('PRAGMA table_info(manifest_items)').all().some((c) => c.name === 'received_weight')) {
-  db.exec('ALTER TABLE manifest_items ADD COLUMN received_weight REAL');
-}
-if (!db.prepare('PRAGMA table_info(lhc_payments)').all().some((c) => c.name === 'branch_id')) {
-  db.exec('ALTER TABLE lhc_payments ADD COLUMN branch_id INTEGER REFERENCES branches(id)');
-}
 
 module.exports = db;

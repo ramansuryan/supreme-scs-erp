@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<div class="page-head"><h1>Vehicle tracking (SIM)</h1><% if (can('users')) { %><a class="btn btn-sm btn-outline-secondary" href="/settings/tracking"><i class="bi bi-gear"></i> Settings</a><% } %></div>
+<% if (mode === 'OFF') { %><div class="alert alert-warning small">Vehicle tracking is off. <%= can('users') ? 'Set up the SIM-tracking provider under Settings → Vehicle tracking.' : 'Ask the administrator to set it up.' %></div>
+<% } else if (mode === 'SIMULATOR') { %><div class="alert alert-warning small"><b>Simulator</b> — practice mode: the driver "replies Y" and a dummy truck moves at about 40 km/h. Nothing is sent to any provider.</div><% } %>
+<div class="row g-3">
+<div class="col-xl-8"><div class="card mb-3"><div id="map" class="track-map" data-src="/tracking/board.json"></div></div>
+<div class="card mb-3"><div class="card-header">Being tracked — <%= trips.length %></div><div class="table-responsive"><table class="table table-sm mb-0 align-middle small"><thead><tr><th>Vehicle / driver</th><th>Trip</th><th>Status</th><th>Last location</th><th class="num">Km run</th><th class="num">Km left</th><th>Alerts</th></tr></thead><tbody>
+<% trips.forEach(t => { %><tr class="<%= t.alerts.length ? 'table-danger' : '' %>"><td><a href="/tracking/<%= t.id %>"><b><%= t.vehicle_no || '—' %></b></a><div class="text-muted"><%= t.driver_name || '' %> <%= t.mobile %></div></td>
+<td><%= t.from_name || '' %> → <%= t.to_name || '' %><div class="text-muted"><%= t.manifest_no || '' %></div></td><td><%= STATUS[t.status] %></td>
+<td><% if (t.last_at) { %><%= t.last_place || (t.last_lat + ', ' + t.last_lng) %><div class="text-muted"><%= t.last_at %><%= t.ageH != null ? ` (${t.ageH < 1 ? Math.round(t.ageH * 60) + ' min' : Math.floor(t.ageH) + ' h'} ago)` : '' %></div><% } else { %><span class="text-muted">—</span><% } %></td>
+<td class="num"><%= Math.round(t.km_travelled) %></td><td class="num"><%= t.kmLeft != null ? t.kmLeft : '' %><%= t.etaText ? ` · ~${t.etaText}` : '' %></td><td class="text-danger"><%= t.alerts.join('; ') %></td></tr><% }) %>
+<% if (!trips.length) { %><tr><td colspan="7" class="text-muted text-center py-3">No vehicle is being tracked.</td></tr><% } %></tbody></table></div></div></div>
+<div class="col-xl-4"><div class="card mb-3"><div class="card-header">Start tracking</div><div class="card-body small">
+<form method="post" action="/tracking/start" class="row g-2"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="manifest_id" value="<%= pre.manifest_id || '' %>"><input type="hidden" name="lhc_id" value="<%= pre.lhc_id || '' %>">
+<% if (pre.manifest_no) { %><div class="col-12">For manifest <b><%= pre.manifest_no %></b></div><% } %>
+<div class="col-6"><label class="form-label">Vehicle no.</label><input class="form-control form-control-sm text-uppercase" name="vehicle_no" value="<%= pre.vehicle_no || '' %>"></div>
+<div class="col-6"><label class="form-label req">Driver's mobile</label><input class="form-control form-control-sm" name="mobile" value="<%= pre.mobile || '' %>" inputmode="numeric" required></div>
+<div class="col-12"><label class="form-label">Driver's name</label><input class="form-control form-control-sm" name="driver_name" value="<%= pre.driver_name || '' %>"></div>
+<div class="col-6"><label class="form-label">From</label><select class="form-select form-select-sm" name="from_branch_id"><option value="">—</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= pre.from_branch_id === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+<div class="col-6"><label class="form-label">To</label><select class="form-select form-select-sm" name="to_branch_id"><option value="">—</option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= pre.to_branch_id === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+<div class="col-12"><button class="btn btn-sm btn-success" <%= mode === 'OFF' ? 'disabled' : '' %>><i class="bi bi-broadcast"></i> Start tracking</button></div>
+<div class="col-12 text-muted">The driver gets an SMS / call from the operator asking for consent and must reply <b>Y</b>. Tracking runs until you press Stop. Use the driver's own mobile (Airtel, Jio or Vi).</div></form></div></div>
+<div class="card"><div class="card-header">Recently stopped</div><ul class="list-group list-group-flush small">
+<% recent.forEach(t => { %><li class="list-group-item"><a href="/tracking/<%= t.id %>"><%= t.vehicle_no || t.mobile %></a> · <%= STATUS[t.status] %> <span class="text-muted"><%= t.stopped_at || t.started_at %></span></li><% }) %>
+<% if (!recent.length) { %><li class="list-group-item text-muted">None.</li><% } %></ul></div></div></div>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<%- include('../partials/footer') %>

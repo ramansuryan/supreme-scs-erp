@@ -32,13 +32,50 @@ const cellVal = (v) => {
 async function readTable(buffer, filename) {
   const name = String(filename || '').toLowerCase();
   if (name.endsWith('.xlsx')) {
-    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buffer);
+    const wb = new ExcelJS.Workbook();
+    try { await wb.xlsx.load(buffer); } catch (e) { return readXlsxPlain(buffer); }
+    if (!wb.worksheets[0]) return readXlsxPlain(buffer);
     const ws = wb.worksheets[0]; const out = [];
     ws.eachRow({ includeEmpty: false }, (r) => { const a = []; for (let i = 1; i <= ws.columnCount; i++) a.push(cellVal(r.getCell(i).value)); out.push(a); });
     return out;
   }
   if (name.endsWith('.csv') || name.endsWith('.txt')) return parseCSV(buffer.toString('utf8').replace(/^﻿/, ''));
   throw Object.assign(new Error('type'), { userMessage: 'Upload a .csv or .xlsx file (save the Excel sheet as CSV if needed).' });
+}
+// Some report exports (GreenTrans' grid export) are valid Excel files that ExcelJS can't open: absolute "/xl/..." paths,
+// prefixed tags (<x:row>) and a sheet file without a number. Read the first sheet's cells directly.
+async function readXlsxPlain(buffer) {
+  const JSZip = require('jszip'); const path = require('path').posix;
+  let zip; try { zip = await JSZip.loadAsync(buffer); } catch (e) { throw Object.assign(new Error('xlsx'), { userMessage: 'This file could not be opened as Excel. Open it in Excel and save it again as .xlsx, or save it as CSV.' }); }
+  const txt = async (n) => { const f = zip.file(n.replace(/^\//, '')); return f ? (await f.async('string')).replace(/^﻿/, '') : null; };
+  const unpfx = (x) => x.replace(/<(\/?)\w+:/g, '<$1'); // drop namespace prefixes on tags
+  const ent = (v) => v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(d)).replace(/&#x([0-9a-f]+);/gi, (m, d) => String.fromCharCode(parseInt(d, 16))).replace(/&amp;/g, '&');
+  const wbXml = unpfx(await txt('xl/workbook.xml') || '');
+  const rid = (wbXml.match(/<sheet\b[^>]*\b(?:\w+:)?id="([^"]+)"/) || [])[1];
+  const rels = unpfx(await txt('xl/_rels/workbook.xml.rels') || '');
+  let target = null;
+  rels.replace(/<Relationship\b[^>]*>/g, (r) => { if (r.includes(`Id="${rid}"`)) target = (r.match(/Target="([^"]+)"/) || [])[1]; return r; });
+  const sheetPath = target ? (target.startsWith('/') ? target.slice(1) : path.join('xl', target)) : Object.keys(zip.files).find((n) => /^xl\/worksheets\/[^/]+\.xml$/.test(n));
+  const sst = []; const ss = await txt('xl/sharedStrings.xml');
+  if (ss) unpfx(ss).replace(/<si>([\s\S]*?)<\/si>/g, (m, si) => { let t = ''; si.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, (mm, v) => { t += v; return mm; }); sst.push(ent(t)); return m; });
+  const sheet = unpfx(await txt(sheetPath) || '');
+  const colNo = (ref) => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const out = [];
+  sheet.replace(/<row\b[^>]*>([\s\S]*?)<\/row>/g, (m, row) => {
+    const a = [];
+    row.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (mc, attrs, body = '') => {
+      const ref = (attrs.match(/\br="([A-Z]+)\d+"/) || [])[1]; const t = (attrs.match(/\bt="(\w+)"/) || [])[1];
+      const v = (body.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+      let val = '';
+      if (t === 's') val = sst[Number(v)] ?? ''; else if (t === 'inlineStr') { val = ''; body.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, (mm, x) => { val += ent(x); return mm; }); }
+      else if (t === 'b') val = v === '1' ? 'TRUE' : 'FALSE'; else val = v != null ? ent(v) : '';
+      const i = ref ? colNo(ref) : a.length; while (a.length < i) a.push(''); a[i] = val; return mc;
+    });
+    if (a.some((x) => String(x).trim())) out.push(a);
+    return m;
+  });
+  if (!out.length) throw Object.assign(new Error('xlsx'), { userMessage: 'No rows found in the first sheet of this Excel file.' });
+  return out;
 }
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -124,7 +161,7 @@ const SECTIONS = [
   { title: 'Option A — start fresh with balances only', note: 'Bring only what is still open on the go-live date: unpaid bills, undelivered GRs, unpaid lorry hire. Ledger openings are as on the go-live date.', kinds: ['openings', 'tariffs', 'bills', 'grs', 'lhcs'] },
   { title: 'Option B — full history (e.g. from 1 April)', note: 'Bring every transaction from the start date (e.g. 1 April) so all reports, GST returns, TDS and ledgers cover the whole year. Ledger openings are as on the start date. Whatever was still open on the start date comes in through the Option A files: bills unpaid then (Customer opening bills), lorry hire unpaid then (Pending lorry hire) and GRs booked before then but not delivered (GR stock). Everything dated from the start date comes in through the files below, in this order.', kinds: [] },
 ];
-function register(kind, def) { T[kind] = def; EXTRA[kind] = def; SECTIONS[2].kinds.push(kind); }
+function register(kind, def, section = SECTIONS[2]) { T[kind] = def; EXTRA[kind] = def; if (!SECTIONS.includes(section)) SECTIONS.push(section); section.kinds.push(kind); }
 
 function template(kind) { const t = T[kind]; return [t.cols.map((c) => c[1]), t.sample]; }
 

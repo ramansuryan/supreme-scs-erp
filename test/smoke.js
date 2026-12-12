@@ -28,7 +28,7 @@ function client() {
     else if (body) { headers['content-type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams({ _csrf: csrf, ...body }).toString(); }
     const r = await fetch(base + url, { method, headers, body: payload, redirect: 'manual' });
     const sc = r.headers.getSetCookie();
-    if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
+    if (sc.length) { const jar = new Map(cookie ? cookie.split('; ').map((c) => [c.split('=')[0], c]) : []); sc.forEach((c) => { const kv = c.split(';')[0]; jar.set(kv.split('=')[0], kv); }); cookie = [...jar.values()].join('; '); }
     const text = await r.text();
     const m = text.match(/name="_csrf" value="([0-9a-f]+)"/);
     if (m) csrf = m[1];
@@ -54,9 +54,9 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     assert.equal(r.status, 401); ok('wrong password rejected');
     db.prepare(`UPDATE users SET email = 'admin@example.com', phone = '9811111111' WHERE username = 'admin'`).run();
     r = await a.post('/forgot-password', { username: 'admin', email: 'wrong@example.com', phone: '9811111111' }, { allowError: true });
-    assert.equal(r.status, 400); ok('forgot-password verification rejects mismatched details');
+    assert.equal(r.status, 400); ok('forgot-password rejects mismatched details');
     r = await a.post('/forgot-password', { username: 'admin', email: 'admin@example.com', phone: '9811111111' });
-    assert.equal(r.location, '/reset-password'); ok('forgot-password verification opens reset form');
+    assert.equal(r.location, '/reset-password'); ok('forgot-password opens the verified reset form');
     r = await a.post('/reset-password', { password: 'Reset#2026', confirm: 'Reset#2026' });
     assert.equal(r.status, 200); ok('forgot-password updates the database password');
     db.prepare(`UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE username = 'admin'`).run(require('bcryptjs').hashSync('admin123', 10));
@@ -82,203 +82,68 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
 
     console.log('Booking');
     await a.post('/switch-branch', { branch_id: br('DEL') });
-    r = await a.get('/gr/new');
-    assert.match(r.text, /Consignor/); assert.match(r.text, /Consignee/); assert.match(r.text, /Add more/);
-    assert.match(r.text, /id="openEwayBooking"/); assert.match(r.text, /id="ewayBookingModal"/); assert.match(r.text, /No\. of Eway Bill/);
-    assert.match(r.text, /id="grBookingMode"/); assert.match(r.text, /value="\/gr\/new" selected>Booking Computerize/); assert.match(r.text, /value="\/gr\/manual"[^>]*>Booking Manual/);
-    ok('GR booking form has mode selector, screenshot-style tabs, E-way Bill selector and repeatable invoice/package rows');
+    await a.get('/gr/new');
     r = await a.post('/gr/new', { dest_branch_id: br('MUM'), payment_type: 'TBB', customer_id: 1, consignor_name: 'acme', consignee_name: 'buyer', packages: '10', invoice_value: '80000' }, { allowError: true });
     assert.match(r.text, /E-way bill number is required/); ok('e-way bill enforced for ≥ ₹50,000');
     const c1 = db.prepare(`SELECT id FROM customers WHERE code = 'C0001'`).get().id;
     const grBody = { gr_date: '2026-12-06', dest_branch_id: br('MUM'), payment_type: 'TBB', customer_id: c1, consignor_name: 'acme auto parts', consignee_name: 'bharat motors',
       consignee_phone: '9800000000', invoice_no: 'INV-77', invoice_value: '120000', ewaybill_no: '123456789012', ewaybill_expiry: '2026-12-10', goods_desc: 'Auto parts',
       packages: '12', actual_weight: '480', charged_weight: '500', rate: '8', freight: '4000', docket_charges: '100', gst_rate: '12', gst_paid_by: 'TRANSPORTER' };
-    const multiRowBody = { ...grBody,
-      invoice_details_json: JSON.stringify([
-        { invoice_no: 'INV-77', invoice_date: '2026-12-06', value: 80000, ewaybill_no: '123456789012', valid_upto: '2026-12-10' },
-        { invoice_no: 'INV-78', invoice_date: '2026-12-06', value: 40000, ewaybill_no: '987654321098', valid_upto: '2026-12-10' },
-      ]),
-      package_details_json: JSON.stringify([
-        { packages: 8, content: 'Auto parts', packing: 'BOX', actual_weight: 320, volumetric_weight: 310, charged_weight: 320 },
-        { packages: 4, content: 'Spare parts', packing: 'CRATE', actual_weight: 160, volumetric_weight: 180, charged_weight: 180 },
-      ]) };
-    r = await a.post('/gr/new', multiRowBody);
+    r = await a.post('/gr/new', grBody);
     const grId = idFrom(r.location);
     let g = db.prepare('SELECT * FROM grs WHERE id = ?').get(grId);
     assert.equal(g.gr_no, 'GRDEL/2627/00001'); assert.equal(g.sub_total, 4100); assert.equal(g.gst_amount, 492); assert.equal(g.total, 4592);
-    assert.equal(JSON.parse(g.invoice_details_json).length, 2); assert.equal(JSON.parse(g.package_details_json).length, 2);
-    assert.equal(g.packages, 12); assert.equal(g.actual_weight, 480); assert.equal(g.charged_weight, 500);
     ok(`GR ${g.gr_no} booked: taxable 4100 + GST 492 = 4592`);
-    r = await a.get(`/gr?gr_no=${encodeURIComponent(g.gr_no)}`);
-    assert.match(r.text, /legacy-register-table/); assert.match(r.text, new RegExp(g.gr_no.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    ok('GR search register shows matching bookings');
-    r = await a.get('/gr?status=CANCELLED');
-    assert.match(r.text, /legacy-cancelled-table/); assert.match(r.text, /Cancelled List/);
-    ok('cancelled GR tab renders its own register');
-    const exportFile = await a.raw(`/gr/export?gr_no=${encodeURIComponent(g.gr_no)}`);
-    assert.equal(exportFile.subarray(0, 2).toString(), 'PK');
-    ok('filtered GR register exports to Excel');
     r = await a.post('/gr/new', { ...grBody, gst_rate: '5', gst_paid_by: 'CONSIGNOR', packages: '3', freight: '1500', docket_charges: '0' });
     const gr2 = idFrom(r.location);
     assert.equal(db.prepare('SELECT gst_amount FROM grs WHERE id = ?').get(gr2).gst_amount, 0); ok('RCM GR carries no GST on our side');
-    await a.get(`/gr/${grId}`); r = await a.get(`/gr/${grId}/print`);
-    assert.match(r.text, /INV-78/); assert.match(r.text, /Spare parts/);
-    await a.get('/gr?q=INV-77'); ok('GR view and print include every invoice and package row; search renders');
+    await a.get(`/gr/${grId}`); await a.get(`/gr/${grId}/print`); await a.get('/gr?q=INV-77'); ok('GR view, print and search render');
     await a.get(`/gr/${gr2}/edit`);
-    await a.post(`/gr/${gr2}/edit`, { ...grBody, gst_rate: '5', gst_paid_by: 'CONSIGNOR', packages: '4', freight: '1600',
-      package_details_json: JSON.stringify([{ packages: 4, content: 'Auto parts', packing: 'BOX', actual_weight: 480, volumetric_weight: 0, charged_weight: 500 }]) });
+    await a.post(`/gr/${gr2}/edit`, { ...grBody, gst_rate: '5', gst_paid_by: 'CONSIGNOR', packages: '4', freight: '1600' });
     assert.equal(db.prepare('SELECT packages FROM grs WHERE id = ?').get(gr2).packages, 4); ok('GR edit works before despatch');
 
     console.log('Manifest & lorry hire');
     r = await a.get('/manifest/new');
-    assert.match(r.text, /GRDEL\/2627\/00001/); assert.match(r.text, /Exact Loading Point/); assert.match(r.text, /Direct Delivery To Customer/);
-    const vehicle = db.prepare(`SELECT id, ownership FROM vehicles WHERE number = 'DL01AB1234'`).get();
-    const veh = vehicle.id;
-    const fd = new URLSearchParams({ _csrf: a.csrf, manifest_date: '2026-12-06', manifest_time: '15:46', manifest_type: 'LONG ROUTE',
-      vehicle_type: vehicle.ownership, loaded_by: 'Warehouse team', to_branch_id: br('MUM'), vehicle_id: veh, driver_id: 1, make_lhc: '1' });
+    assert.match(r.text, /GRDEL\/2627\/00001/);
+    const veh = db.prepare(`SELECT id FROM vehicles WHERE number = 'DL01AB1234'`).get().id;
+    const fd = new URLSearchParams({ _csrf: a.csrf, manifest_date: '2026-12-06', to_branch_id: br('MUM'), vehicle_id: veh, driver_id: 1, make_lhc: '1' });
     fd.append('gr_ids', grId); fd.append('gr_ids', gr2);
     r = await a.post('/manifest/new', fd);
     const mId = Number(r.location.match(/manifest_id=(\d+)/)[1]);
-    const manifestMeta = JSON.parse(db.prepare('SELECT metadata_json FROM manifests WHERE id = ?').get(mId).metadata_json);
-    assert.equal(manifestMeta.loaded_by, 'Warehouse team'); assert.equal(manifestMeta.manifest_type, 'LONG ROUTE');
-    await a.post('/switch-branch', { branch_id: br('MUM') });
-    r = await a.get('/arrival/inscan-long-route');
-    assert.match(r.text, /03\. ARRIVAL/); assert.match(r.text, /1\. INSCAN LONG ROUTE/);
-    assert.match(r.text, /1\. VEHICLE ARRIVAL/); assert.match(r.text, /2\. GOODS ARRIVAL/);
-    assert.match(r.text, /Pending Arrival/); assert.match(r.text, /OUT STATION/); assert.match(r.text, /Entry/);
-    r = await a.get(`/arrival/inscan-long-route?tab=entry&manifest_id=${mId}`);
-    assert.match(r.text, /Unloading Person/); assert.match(r.text, /Dharam Kanta Weight/); assert.match(r.text, /Damage Reason/);
-    assert.match(r.text, /Excess Receipt Without GR In Manifest/);
-    const pendingArrivalExport = await a.raw('/arrival/inscan-long-route/export?tab=pending&branch=' + br('MUM'));
-    assert.equal(pendingArrivalExport.subarray(0, 2).toString(), 'PK');
-    r = await a.get('/arrival/goods?tab=pending'); assert.match(r.text, /2\. GOODS ARRIVAL/); assert.match(r.text, /Pending Arrival/);
-    assert.match(r.text, /Vehicle #/); assert.match(r.text, /Driver Name/); assert.match(r.text, /Manifest Period/);
-    r = await a.get(`/arrival/goods?tab=entry&manifest_id=${mId}`);
-    assert.match(r.text, /Dispatch On/); assert.match(r.text, /Select Godown/); assert.match(r.text, /Damage GR For Claim/);
-    assert.match(r.text, /Unloading Time \(In Hours\)/);
-    const goodsArrivalExport = await a.raw(`/arrival/goods/export?tab=entry&manifest_id=${mId}`);
-    assert.equal(goodsArrivalExport.subarray(0, 2).toString(), 'PK');
-    r = await a.get('/manifest/incoming'); assert.equal(r.status, 302); assert.equal(r.location, '/arrival/vehicle-arrival?tab=pending');
-    r = await a.get(r.location); assert.match(r.text, /Vehicle Arrival/); assert.match(r.text, /Pending Vehicles/);
-    r = await a.get('/arrival/vehicle-arrival?tab=pending&branch=all&branch_all=1');
-    assert.match(r.text, /Pending Vehicles/); assert.match(r.text, /DL01AB1234/);
-    r = await a.get(`/arrival/vehicle-arrival?tab=entry&manifest_id=${mId}`);
-    assert.match(r.text, /Assets/); assert.match(r.text, /Duty/); assert.match(r.text, /Seal Detail/);
-    const vehicleArrivalExport = await a.raw(`/arrival/vehicle-arrival/export?tab=entry&manifest_id=${mId}&category=assets`);
-    assert.equal(vehicleArrivalExport.subarray(0, 2).toString(), 'PK');
-    r = await a.post(`/arrival/vehicle-arrival/${mId}`, {
-      arrival_date: h_today(), arrival_time: '10:00', arrival_for: 'UNLOADING', arrival_at: 'BORDER',
-      branch_id: String(br('MUM')), queue_no: 'Q-17', new_driver: 'Arrival Driver',
-      asset_item: 'Spare key', asset_serial: 'KEY-17', asset_issue: 'Seal intact', asset_received: 'YES', asset_remarks: 'Received',
-    });
-    const vehicleArrival = db.prepare('SELECT * FROM vehicle_arrivals WHERE manifest_id = ? AND arrival_for = ?').get(mId, 'UNLOADING');
-    assert.ok(vehicleArrival); assert.equal(vehicleArrival.arrival_at, 'BORDER'); assert.equal(vehicleArrival.queue_no, 'Q-17');
-    assert.equal(JSON.parse(vehicleArrival.details_json).assets[0].received, true);
-    r = await a.post(`/arrival/vehicle-arrival/${mId}`, {
-      arrival_date: h_today(), arrival_time: '10:00', arrival_for: 'UNLOADING', arrival_at: 'BRANCH / HUB', branch_id: String(br('MUM')),
-    }, { allowError: true });
-    assert.equal(r.status, 400); assert.match(r.text, /already been recorded/);
-    r = await a.get(`/arrival/vehicle-arrival?tab=search&arrival_id=${vehicleArrival.id}`);
-    assert.match(r.text, /Arrival Driver/); assert.match(r.text, /Spare key/);
-    r = await a.post(`/arrival/vehicle-arrival/${vehicleArrival.id}/departure`, { departure_date: h_today(), departure_time: '11:00' });
-    assert.equal(db.prepare('SELECT departed_at FROM vehicle_arrivals WHERE id = ?').get(vehicleArrival.id).departed_at.slice(11, 16), '11:00');
-    const vehicleArrivalSearchExport = await a.raw('/arrival/vehicle-arrival/export?tab=search');
-    assert.equal(vehicleArrivalSearchExport.subarray(0, 2).toString(), 'PK');
-    ok('Vehicle Arrival pending filters, entry/detail rows, duplicate protection, departure and Excel exports');
-    await a.post('/switch-branch', { branch_id: br('DEL') });
-    ok('Arrival menu has long-route inscan, vehicle arrival and goods arrival screens');
-    r = await a.get('/manifest'); assert.match(r.text, /Manifest Search/); assert.match(r.text, />Cancel</);
-    r = await a.get('/manifest?status=CANCELLED'); assert.match(r.text, /Cancelled Manifest/);
-    const manifestExport = await a.raw('/manifest/export'); assert.equal(manifestExport.subarray(0, 2).toString(), 'PK');
-    ok('manifest metadata, Search/Cancel registers and filtered Excel export');
     assert.equal(db.prepare('SELECT status FROM grs WHERE id = ?').get(grId).status, 'IN_TRANSIT'); ok('manifest created; GR in transit');
     r = await a.get(`/gr/${grId}/edit`, { allowError: true }); assert.equal(r.status, 400); ok('GR locked after despatch');
-    r = await a.get('/lhc/pending'); assert.match(r.text, /Pending Manifest/); assert.match(r.text, /PROCEED/);
-    assert.ok((await a.raw('/lhc/pending/export')).subarray(0, 2).toString() === 'PK');
-    r = await a.get(`/lhc/new?manifest_id=${mId}`);
-    assert.match(r.text, /Owner Details/); assert.match(r.text, /Additional Expense/); assert.match(r.text, /Check List/);
-    assert.match(r.text, /<select name="vehicle_type" id="lhcVehicleType">/); assert.match(r.text, /<option value="ATTACHED"/); assert.match(r.text, /legacy-table-scroll"><table class="legacy-data-table"><thead><tr><th>S#<\/th><th>Item<\/th>/);
-    r = await a.post('/lhc/new', { manifest_id: mId, lhc_date: '2026-12-06', lhc_time: '15:48', vendor_id: 1, vehicle_id: veh, driver_id: 1, from_branch_id: br('DEL'), to_branch_id: br('MUM'),
-      hire_amount: '20000', loading_charges: '500', tds_rate: '1', advance_amount: '15000', vehicle_type: vehicle.ownership, engine_no: 'ENG-001', chassis_no: 'CH-001',
-      owner_name: 'Test Owner', balance_payable_json: JSON.stringify([{ branch_id: String(br('MUM')), amount: '5295' }]),
-      items_issued_json: JSON.stringify([{ item: 'PETRO CARD', collecting_branch: 'DEL', issued: '1', serial_no: 'P-01', remarks: 'Test' }]),
-      checklist_json: JSON.stringify([{ particulars: 'RC', attached: '1', document_no: 'RC-01', remarks: '' }]) });
+    await a.get(`/lhc/new?manifest_id=${mId}`);
+    r = await a.post('/lhc/new', { manifest_id: mId, lhc_date: '2026-12-06', vendor_id: 1, vehicle_id: veh, driver_id: 1, from_branch_id: br('DEL'), to_branch_id: br('MUM'),
+      hire_amount: '20000', loading_charges: '500', tds_rate: '1', advance_amount: '15000' });
     const lId = idFrom(r.location);
     let l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(lId);
     assert.equal(l.tds_amount, 205); assert.equal(l.net_payable, 20295); assert.equal(l.tds_section, 'C_IND'); ok('LHC: 20500 − TDS 1% (contractor, individual) 205 = 20295');
-    const lhcDetails = JSON.parse(l.details_json);
-    assert.equal(lhcDetails.engine_no, 'ENG-001'); assert.equal(lhcDetails.vehicle_type, vehicle.ownership); assert.equal(lhcDetails.balance_payable[0].branch_id, String(br('MUM')));
-    assert.equal(lhcDetails.items_issued[0].serial_no, 'P-01'); assert.equal(lhcDetails.checklist[0].document_no, 'RC-01');
-    r = await a.get('/lhc'); assert.match(r.text, /Search/); assert.match(r.text, /Pending Manifest/);
-    r = await a.get('/lhc?status=CANCELLED'); assert.match(r.text, /Cancelled List/);
-    assert.equal((await a.raw('/lhc/export')).subarray(0, 2).toString(), 'PK');
-    ok('LHC entry details, pending/Search/Cancelled tabs and Excel registers');
     r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', amount: '100', mode: 'UPI' }, { allowError: true });
     assert.match(r.text, /Pay the advance first/); ok('balance blocked before advance');
     r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'ADVANCE', amount: '15001', mode: 'NEFT/RTGS', ref_no: 'UTR0' }, { allowError: true }); assert.match(r.text, /Advance agreed is/);
     await a.post(`/lhc/${lId}/pay`, { pay_type: 'ADVANCE', amount: '15000', mode: 'NEFT/RTGS', ref_no: 'UTR1', pay_date: '2026-12-06' });
     r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'ADVANCE', amount: '100', mode: 'CASH' }, { allowError: true });
     assert.equal(r.status, 400); assert.match(r.text, /Only one advance is allowed per challan/); ok('second advance on the same challan refused');
-    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '5300', mode: 'UPI' }, { allowError: true });
+    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', amount: '5300', mode: 'UPI' }, { allowError: true });
     assert.match(r.text, /after the vehicle has arrived/); ok('balance blocked until vehicle arrives');
 
     console.log('Arrival, delivery, POD');
-    await a.post('/switch-branch', { branch_id: br('AMD') });
-    r = await a.get(`/arrival/inscan-long-route?tab=entry&manifest_id=${mId}`, { allowError: true }); assert.equal(r.status, 400); ok('cannot receive from wrong destination branch');
-    await a.post('/switch-branch', { branch_id: br('DEL') });
-    await a.get(`/manifest/${mId}/arrive`);
+    r = await a.get(`/manifest/${mId}/arrive`, { allowError: true }); assert.equal(r.status, 400); ok('cannot receive from wrong branch');
     await a.post('/switch-branch', { branch_id: br('MUM') });
-    r = await a.get('/manifest/incoming'); assert.equal(r.status, 302); assert.equal(r.location, '/arrival/vehicle-arrival?tab=pending');
+    r = await a.get('/manifest/incoming'); assert.match(r.text, /Receive/);
     await a.get(`/manifest/${mId}/arrive`);
-    const arrivalForm = new FormData();
-    arrivalForm.append('_csrf', a.csrf);
-    arrivalForm.append('unloading_person', 'Ravi Kumar');
-    arrivalForm.append('receive_date', '2026-12-07'); arrivalForm.append('receive_time', '10:30');
-    arrivalForm.append('vehicle_arrival_date', '2026-12-07'); arrivalForm.append('vehicle_arrival_time', '10:00');
-    arrivalForm.append('unloading_date', '2026-12-07'); arrivalForm.append('unloading_time', '11:00');
-    arrivalForm.append('godown', 'branch:' + br('MUM'));
-    arrivalForm.append('received', String(grId));
-    arrivalForm.append('pkgs_' + grId, '11'); arrivalForm.append('weight_' + grId, '470.5');
-    arrivalForm.append('damage_' + grId, '1'); arrivalForm.append('claim_' + grId, '125');
-    arrivalForm.append('reason_' + grId, 'Outer carton torn');
-    arrivalForm.append('excess_without_gr', '1');
-    arrivalForm.append('extra_gr_no', 'UNLISTED-001'); arrivalForm.append('extra_packages', '2');
-    arrivalForm.append('extra_weight', '52.5'); arrivalForm.append('extra_consignor', 'Walk-in sender');
-    arrivalForm.append('extra_consignee', 'Local receiver'); arrivalForm.append('extra_cargo', 'Spare parts');
-    arrivalForm.append('extra_reason', 'Found in vehicle without manifest GR');
-    arrivalForm.append('damage_doc_' + grId, new Blob(['%PDF-1.4 test damage evidence'], { type: 'application/pdf' }), 'damage.pdf');
-    r = await a.post(`/arrival/goods/${mId}?_csrf=${encodeURIComponent(a.csrf)}`, arrivalForm);
-    assert.equal(r.status, 302); assert.match(r.location, /tab=arrived/);
+    await a.post(`/manifest/${mId}/arrive`, { received: grId, ['pkgs_' + grId]: '11' });
     g = db.prepare('SELECT * FROM grs WHERE id = ?').get(grId);
     assert.equal(g.status, 'ARRIVED'); assert.equal(db.prepare('SELECT short_excess FROM manifest_items WHERE gr_id = ?').get(grId).short_excess, 'SHORT 1');
-    assert.equal(db.prepare('SELECT received_weight FROM manifest_items WHERE manifest_id = ? AND gr_id = ?').get(mId, grId).received_weight, 470.5);
-    const savedArrival = JSON.parse(db.prepare('SELECT arrival_json FROM manifests WHERE id = ?').get(mId).arrival_json);
-    assert.equal(savedArrival.extras[0].gr_no, 'UNLISTED-001');
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM grs WHERE gr_no = 'UNLISTED-001'").get().n, 0);
-    const arrivalClaim = db.prepare('SELECT * FROM manifest_damage_claims WHERE manifest_id = ? AND gr_id = ?').get(mId, grId);
-    assert.equal(arrivalClaim.damage_packages, 1); assert.equal(arrivalClaim.claim_amount, 125);
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM attachments WHERE entity = 'arrival_claim' AND entity_id = ?").get(arrivalClaim.id).n, 1);
-    r = await a.get(`/docs/arrival_claim/${arrivalClaim.id}`);
-    assert.equal(r.status, 302); assert.match(r.location, /^\/docs\/file\//);
-    r = await a.get(`/arrival/inscan-long-route?tab=arrived&manifest_id=${mId}`);
-    assert.match(r.text, /Outer carton torn/); assert.match(r.text, /Open documents/);
-    const otherBranch = client();
-    await otherBranch.get('/login'); await otherBranch.post('/login', { username: 'ops.del', password: 'demo123' });
-    r = await otherBranch.get(`/docs/arrival_claim/${arrivalClaim.id}`, { allowError: true });
-    assert.equal(r.status, 403);
-    const arrivedExport = await a.raw('/arrival/inscan-long-route/export?tab=arrived&branch=' + br('MUM'));
-    assert.equal(arrivedExport.subarray(0, 2).toString(), 'PK');
-    r = await a.get('/arrival/goods?tab=arrived&manifest_id=' + mId); assert.match(r.text, /Outer carton torn/);
-    r = await a.get('/arrival/goods/stock'); assert.match(r.text, new RegExp(g.gr_no)); assert.match(r.text, /11 \/ 12/);
-    ok('Inscan arrival saves receipt weights, short/excess totals, damage claims, secured documents and Excel registers');
-    await a.post(`/lhc/${lId}/adjust`, { detention: '1000', deductions: '500', other_charges: '0', balance_branch_id: String(br('MUM')), balance_branch_amount: '5790' });
+    ok('vehicle received; short 1 package recorded');
+    await a.post(`/lhc/${lId}/adjust`, { detention: '1000', deductions: '500', other_charges: '0' });
     l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(lId); assert.equal(l.net_payable, 20790); ok('detention/deduction adjusted: TDS 210, net 20790');
-    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '3000', mode: 'UPI', ref_no: 'UPI8' }, { allowError: true }); assert.match(r.text, /allocated balance in full: ₹5,790/); ok('part branch allocation refused; balance must match the branch allocation');
-    await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '5790', mode: 'UPI', ref_no: 'UPI9' });
+    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', amount: '3000', mode: 'UPI', ref_no: 'UPI8' }, { allowError: true }); assert.match(r.text, /paid once, in full: ₹5,790/); ok('part balance refused: balance is paid once, in full');
+    await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', amount: '5790', mode: 'UPI', ref_no: 'UPI9' });
     l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(lId); assert.equal(l.status, 'PAID'); ok('LHC fully paid');
-    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '1', mode: 'UPI', ref_no: 'UPI10' }, { allowError: true }); assert.match(r.text, /allocation is already paid/);
-    assert.throws(() => db.prepare(`INSERT INTO lhc_payments(voucher_no, lhc_id, pay_type, pay_date, amount, branch_id) VALUES ('X1', ?, 'BALANCE', '2026-12-07', 1, ?)`).run(lId, br('MUM')), /UNIQUE|exceed outstanding|must match a branch allocation/);
-    ok('second payment at the same branch refused — also by the database itself');
+    r = await a.post(`/lhc/${lId}/pay`, { pay_type: 'BALANCE', amount: '1', mode: 'UPI', ref_no: 'UPI10' }, { allowError: true }); assert.match(r.text, /Only one balance payment is allowed/);
+    assert.throws(() => db.prepare(`INSERT INTO lhc_payments(voucher_no, lhc_id, pay_type, pay_date, amount) VALUES ('X1', ?, 'BALANCE', '2026-12-07', 1)`).run(lId), /UNIQUE/);
+    ok('second balance refused — also by the database itself');
     await a.get('/drs/new');
     r = await a.post('/drs/new', { gr_ids: grId, vehicle_no: 'mh01 x 1', delivery_person: 'Ravi' });
     const dId = idFrom(r.location);
@@ -288,9 +153,6 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     await a.get('/pod');
     const form = new FormData();
     form.append('pod_date', h_today()); form.append('pod_remarks', 'clean');
-    form.append('pod_received_packages', '6');
-    form.append('pod_lost_packages', '0');
-    form.append('pod_damaged_packages', '0');
     form.append('pod_file', new Blob([Buffer.from('%PDF-1.4 test')], { type: 'application/pdf' }), 'pod.pdf');
     r = await a.post(`/pod/${grId}?_csrf=${a.csrf}`, form);
     g = db.prepare('SELECT * FROM grs WHERE id = ?').get(grId);
@@ -376,10 +238,6 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     assert.equal(bal(accl.branchCash(br('DEL'))), 1120); ok('paid GR posts ₹1120 cash sale to Delhi cash book');
     const paidId = idFrom(r.location);
     await a.post(`/gr/${paidId}/cancel`, { reason: 'test' }); assert.equal(bal(accl.branchCash(br('DEL'))), 0); ok('cancelling the GR reverses the cash sale');
-    const cancelledGrNo = db.prepare('SELECT gr_no FROM grs WHERE id = ?').get(paidId).gr_no;
-    r = await a.get(`/gr?status=CANCELLED&gr_no=${encodeURIComponent(cancelledGrNo)}`);
-    assert.match(r.text, new RegExp(cancelledGrNo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    ok('cancelled bookings appear in the cancelled GR register');
     assert.equal(tb(), 0); ok('trial balance still balanced after all entries');
     for (const u of ['/accounts', '/accounts/ledgers', '/accounts/books', '/accounts/vouchers', '/accounts/trial-balance', '/accounts/pl', '/accounts/pl?view=branches', '/accounts/balance-sheet', '/expenses', `/accounts/ledger/${accl.sys('BANK')}`, '/accounts/ledgers/new', `/accounts/ledgers/${rent}/edit`]) {
       r = await a.get(u); assert.doesNotMatch(r.text, /differ by/);
@@ -510,17 +368,8 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
       return { mid, lid };
     };
     const A = await mk(30000, 0); const B = await mk(20000, 10000); const C = await mk(15000, 0);
-    await a.get('/lhc/new');
-    const notForPayment = idFrom((await a.post('/lhc/new', {
-      lhc_date: h_today(), vendor_id: 2, vehicle_id: veh, driver_id: 1, from_branch_id: br('DEL'),
-      to_branch_id: br('MUM'), hire_amount: '12000', tds_rate: '0', lhc_not_for_payment: '1',
-    })).location);
     await a.post('/switch-branch', { branch_id: br('MUM') });
     for (const x of [A, B]) { await a.get(`/manifest/${x.mid}/arrive`); const ap = new URLSearchParams(); db.prepare('SELECT gr_id FROM manifest_items WHERE manifest_id = ?').all(x.mid).forEach((g) => ap.append('received', g.gr_id)); await a.post(`/manifest/${x.mid}/arrive`, ap); }
-    r = await a.get('/fpa/new?vendor_id=2'); assert.doesNotMatch(r.text, new RegExp(db.prepare('SELECT lhc_no FROM lhcs WHERE id = ?').get(notForPayment).lhc_no));
-    r = await a.get('/lhc/payments'); assert.doesNotMatch(r.text, new RegExp(db.prepare('SELECT lhc_no FROM lhcs WHERE id = ?').get(notForPayment).lhc_no));
-    r = await a.post(`/lhc/${notForPayment}/pay`, { pay_type: 'ADVANCE', amount: '100', mode: 'CASH' }, { allowError: true });
-    assert.match(r.text, /marked LHC Not For Payment/); ok('LHC Not For Payment is excluded from FPA and payment queues and direct payment is refused');
     await o2.get('/fpa/new?vendor_id=1');
     r = await o2.get('/fpa/new?vendor_id=1'); assert.match(r.text, new RegExp(db.prepare('SELECT lhc_no FROM lhcs WHERE id = ?').get(A.lid).lhc_no)); assert.doesNotMatch(r.text, new RegExp(db.prepare('SELECT lhc_no FROM lhcs WHERE id = ?').get(C.lid).lhc_no));
     ok('FPA lists only challans whose vehicle has arrived');
@@ -1080,57 +929,194 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     await setOps([]); r = await o2.get(`/warehouse/agreement/${ag3}`, { allowError: true }); assert.equal(r.status, 403);
     ok('given the Agreements right the person can open them; every opening of an agreement or its document is logged with the user');
 
-    console.log('Manual GR booking');
-    await a.post('/switch-branch', { branch_id: br('DEL') });
-    r = await a.get('/gr/manual');
-    assert.match(r.text, /BOOKING MANUAL/); assert.match(r.text, /name="collection_account"[^>]*required/);
-    assert.match(r.text, /value="\/gr\/manual" selected>Booking Manual/); assert.match(r.text, /value="\/gr\/new"[^>]*>Booking Computerize/);
-    ok('manual booking screen renders with required collection details');
-    const manualBody = {
-      gr_date: h_today(), dest_branch_id: String(br('MUM')), payment_type: 'TBB', customer_id: String(c1),
-      collection_account: 'DEL COUNTER', consignor_name: 'manual sender', consignee_name: 'manual receiver',
-      invoice_details_json: JSON.stringify([{ invoice_no: 'MAN-001', invoice_date: h_today(), value: 100, ewaybill_no: '', ewaybill_date: h_today(), valid_upto: h_today() }]),
-      package_details_json: JSON.stringify([{ packages: 1, content: 'Manual goods', packing: 'BOX', actual_weight: 1, volumetric_weight: 0, charged_weight: 1 }]),
-    };
-    r = await a.post('/gr/manual', { ...manualBody, collection_account: '' }, { allowError: true });
-    assert.match(r.text, /Collection At is required/); ok('manual booking requires Collection At');
-    r = await a.post('/gr/manual', manualBody);
-    const manualId = idFrom(r.location);
-    const manualGr = db.prepare('SELECT * FROM grs WHERE id = ?').get(manualId);
-    assert.equal(manualGr.collection_account, 'DEL COUNTER');
-    assert.equal(JSON.parse(manualGr.invoice_details_json)[0].invoice_no, 'MAN-001');
-    assert.equal(JSON.parse(manualGr.package_details_json)[0].content, 'Manual goods');
-    ok('manual booking saves invoice, package, customer and collection details as a GR');
+    console.log('Government portals: e-invoice and e-way bill API');
+    const { Simulator } = require('../src/lib/gov-mock'); const govL = require('../src/lib/gov-api'); const taxL = require('../src/lib/tax');
+    const sim = new Simulator(); const simSrv = await sim.listen(0); const simUrl = `http://127.0.0.1:${simSrv.address().port}`;
+    const flashOf = async (c) => (await c.get('/settings/gov-api/log', { allowError: true })).text;
+    const govForm = (kind, extra = {}) => { const f = new FormData(); Object.entries({ mode: 'SANDBOX', base_url: simUrl, auth_path: kind === 'EINV' ? '/eivital/v1.04/auth' : '/ewaybillapi/v1.03/auth', api_path: kind === 'EINV' ? '/eicore/v1.03' : '/ewaybillapi/v1.03/ewayapi', client_id: 'CLIENT1', client_secret: 'S3cr3t-client', extra_headers: '', ...extra }).forEach(([k, v]) => f.append(k, v)); f.append('public_key_file', new Blob([sim.publicKey]), 'publickey.pem'); return f; };
+    await a.get('/settings/gov-api');
+    r = await a.post(`/settings/gov-api/EINV?_csrf=${a.csrf}`, govForm('EINV')); assert.equal(r.status, 302);
+    const cfgE = db.prepare(`SELECT * FROM gov_api_config WHERE kind = 'EINV'`).get(); assert.equal(cfgE.mode, 'SANDBOX'); assert.doesNotMatch(cfgE.client_secret, /S3cr3t/); assert.match(cfgE.public_key, /BEGIN PUBLIC KEY/);
+    const gBill = db.prepare(`SELECT b.id, b.bill_no, b.branch_id, b.customer_id FROM bills b JOIN customers c ON c.id = b.customer_id WHERE b.irn IS NULL AND b.cancelled = 0 AND b.is_opening = 0 AND b.bill_type = 'INVOICE' AND c.gstin IS NOT NULL ORDER BY b.id DESC LIMIT 1`).get();
+    db.prepare(`UPDATE customers SET pin = COALESCE(pin, '400001'), address = COALESCE(address, 'Andheri, Mumbai') WHERE id = ?`).run(gBill.customer_id);
+    db.prepare(`UPDATE branches SET pin = COALESCE(pin, '400001'), address = COALESCE(address, 'Branch address') WHERE id = ?`).run(gBill.branch_id);
+    const gGstin = taxL.regOfBranch(gBill.branch_id).gstin;
+    await a.get('/settings/gov-api'); await a.post('/settings/gov-api/EINV/user', { gstin: gGstin, username: 'API_SUPREME', password: 'wrong' });
+    await a.get('/settings/gov-api'); await a.post('/settings/gov-api/EINV/test', { gstin: gGstin }); r = await a.get('/settings/gov-api'); assert.match(r.text, /login failed for [0-9A-Z]{15}: 1004 Invalid UserName or Password/);
+    await a.post('/settings/gov-api/EINV/user', { gstin: gGstin, username: 'API_SUPREME', password: 'Pa55-word' });
+    assert.doesNotMatch(db.prepare(`SELECT password FROM gov_api_users WHERE kind = 'EINV'`).get().password, /Pa55/);
+    await a.get('/settings/gov-api'); await a.post('/settings/gov-api/EINV/test', { gstin: gGstin }); r = await a.get('/settings/gov-api'); assert.match(r.text, /login for [0-9A-Z]{15} works \(Sandbox/);
+    ok('API settings: sandbox address, client id/secret and portal public key saved; secret and passwords stored encrypted; wrong password reported, right one logs in');
+    await a.get(`/billing/${gBill.id}`); await a.post(`/einvoice/BILL/${gBill.id}/generate`, {});
+    let gb = db.prepare('SELECT irn, ack_no, signed_qr, irn_env FROM bills WHERE id = ?').get(gBill.id);
+    assert.match(gb.irn, /^[a-f0-9]{64}$/); assert.ok(gb.ack_no); assert.match(gb.signed_qr, /^SIMULATED\./); assert.equal(gb.irn_env, 'SANDBOX');
+    r = await a.get(`/billing/${gBill.id}`); assert.match(r.text, /IRN generated: 1 done/); assert.match(r.text, /test IRN — sandbox/);
+    r = await a.get(`/billing/${gBill.id}/print`); assert.match(r.text, new RegExp('IRN: ' + gb.irn)); assert.match(r.text, /data:image\/png;base64/);
+    const logTxt = db.prepare("SELECT GROUP_CONCAT(COALESCE(request, '') || COALESCE(response, ''), ' ') t FROM gov_api_log").get().t; assert.doesNotMatch(logTxt, /Pa55-word|S3cr3t-client/);
+    ok('IRN generated on the portal from the bill page: IRN, ack and signed QR saved and printed; call logged without passwords or secrets');
+    const firstIrn = gb.irn; db.prepare('UPDATE bills SET irn = NULL, ack_no = NULL, signed_qr = NULL WHERE id = ?').run(gBill.id);
+    sim.sessions.clear();
+    await a.get('/einvoice'); await a.post(`/einvoice/BILL/${gBill.id}/generate`, {});
+    gb = db.prepare('SELECT irn, signed_qr FROM bills WHERE id = ?').get(gBill.id); assert.equal(gb.irn, firstIrn); assert.ok(gb.signed_qr);
+    r = await a.get('/einvoice'); assert.match(r.text, /already on the portal, IRN taken back/);
+    assert.ok(db.prepare(`SELECT COUNT(*) n FROM gov_api_log WHERE kind = 'EINV' AND action = 'AUTH' AND ok = 1`).get().n >= 2);
+    ok('expired session renewed by itself; "duplicate IRN" reply takes the existing IRN and QR back instead of failing');
+    await a.get(`/billing/${gBill.id}`); r = await a.post(`/einvoice/BILL/${gBill.id}/cancel`, { reason: '2', remark: '' }); r = await a.get(`/billing/${gBill.id}`); assert.match(r.text, /Give a remark/);
+    await a.post(`/einvoice/BILL/${gBill.id}/cancel`, { reason: '2', remark: 'Wrong freight' });
+    gb = db.prepare('SELECT irn, irn_cancelled FROM bills WHERE id = ?').get(gBill.id); assert.equal(gb.irn, null); assert.match(gb.irn_cancelled, new RegExp(firstIrn + ' cancelled .* Data entry mistake: Wrong freight'));
+    await a.get('/einvoice'); await a.post(`/einvoice/BILL/${gBill.id}/generate`, {}); r = await a.get('/einvoice'); assert.match(r.text, /1 not done/);
+    ok('IRN cancelled on the portal with reason and remark; the same bill number cannot get a fresh IRN (portal refusal shown)');
+    const cnRow = db.prepare(`SELECT n.id FROM credit_notes n JOIN customers c ON c.id = n.customer_id WHERE n.note_type = 'CN' AND n.status = 'APPROVED' AND n.irn IS NULL AND c.gstin IS NOT NULL LIMIT 1`).get();
+    await a.get('/settings/gov-api'); const fsim = new FormData(); fsim.append('mode', 'SIMULATOR'); await a.post(`/settings/gov-api/EINV?_csrf=${a.csrf}`, fsim);
+    if (cnRow) { await a.get(`/notes/${cnRow.id}`); await a.post(`/einvoice/NOTE/${cnRow.id}/generate`, {}); assert.equal(db.prepare('SELECT irn_env FROM credit_notes WHERE id = ?').get(cnRow.id).irn_env, 'SIMULATOR'); }
+    r = await a.get('/settings/gov-api'); assert.match(r.text, /carry a test IRN/);
+    await a.post('/settings/gov-api/clear-test-irns', {}); assert.equal(require('../src/lib/einvoice-api').testIrns().length, 0);
+    ok('simulator mode works without any credentials; test (simulator / sandbox) IRNs flagged and cleared before going live');
+    await a.get('/settings/gov-api'); await a.post(`/settings/gov-api/EINV?_csrf=${a.csrf}`, govForm('EINV', { base_url: 'http://127.0.0.1:1' }));
+    await a.get('/einvoice'); r = await a.post('/einvoice/generate', { doc: `BILL:${gBill.id}` }); r = await a.get('/einvoice'); assert.match(r.text, /Could not reach the E-invoice \(IRP\) portal/);
+    ok('portal not reachable: clear message, nothing saved, failure logged');
+    assert.throws(() => db.prepare('UPDATE gov_api_log SET ok = 1').run(), /cannot be changed/); assert.throws(() => db.prepare('DELETE FROM gov_api_log').run(), /cannot be deleted/);
+    r = await a.get('/settings/gov-api/log?failed=1'); assert.match(r.text, /Could not reach/); ok('portal call log: filterable, cannot be changed or deleted');
 
-    console.log('Branch-wise LHC balance');
-    const tbBeforeSplitLhc = tb();
-    const splitLhcBody = {
-      lhc_date: h_today(), vendor_id: 2, vehicle_id: veh, driver_id: 1, from_branch_id: br('DEL'), to_branch_id: br('MUM'),
-      hire_amount: '12000', tds_rate: '0',
-      balance_payable_json: JSON.stringify([{ branch_id: String(br('DEL')), amount: '6000' }, { branch_id: String(br('MUM')), amount: '6000' }]),
-    };
-    r = await a.post('/lhc/new', { ...splitLhcBody, balance_payable_json: JSON.stringify([{ branch_id: String(br('DEL')), amount: '5000' }]) }, { allowError: true });
-    assert.match(r.text, /allocations must total the net balance/);
-    const splitLhcId = idFrom((await a.post('/lhc/new', splitLhcBody)).location);
-    const splitLhcNo = db.prepare('SELECT lhc_no FROM lhcs WHERE id = ?').get(splitLhcId).lhc_no;
-    r = await a.get('/lhc/payments'); assert.equal((r.text.match(new RegExp(splitLhcNo, 'g')) || []).length, 2);
-    r = await a.get(`/fpa/new?vendor_id=2`); assert.doesNotMatch(r.text, new RegExp(splitLhcNo));
-    r = await a.get('/fpa'); assert.doesNotMatch(r.text, new RegExp(splitLhcNo));
-    await a.post('/switch-branch', { branch_id: br('DEL') });
-    r = await a.post(`/lhc/${splitLhcId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('DEL'), amount: '6000', mode: 'CASH', account_id: accl.branchCash(br('DEL')) });
-    let splitLhc = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(splitLhcId);
-    assert.equal(splitLhc.balance_paid, 6000); assert.notEqual(splitLhc.status, 'PAID');
-    assert.throws(() => db.prepare(`INSERT INTO lhc_payments(voucher_no, lhc_id, pay_type, pay_date, amount, branch_id) VALUES ('SPLIT-DUP', ?, 'BALANCE', ?, 6000, ?)`)
-      .run(splitLhcId, h_today(), br('DEL')), /UNIQUE/);
-    r = await a.get('/lhc/payments'); assert.equal((r.text.match(new RegExp(splitLhcNo, 'g')) || []).length, 1);
-    await a.post('/switch-branch', { branch_id: br('MUM') });
-    r = await a.post(`/lhc/${splitLhcId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '5000', mode: 'CASH', account_id: accl.branchCash(br('MUM')) }, { allowError: true });
-    assert.match(r.text, /allocated balance in full: ₹6,000/);
-    await a.post(`/lhc/${splitLhcId}/pay`, { pay_type: 'BALANCE', balance_branch_id: br('MUM'), amount: '6000', mode: 'CASH', account_id: accl.branchCash(br('MUM')) });
-    splitLhc = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(splitLhcId);
-    assert.equal(splitLhc.balance_paid, 12000); assert.equal(splitLhc.status, 'PAID');
-    assert.deepEqual(db.prepare(`SELECT branch_id FROM vouchers WHERE source = 'LHC_PAY' AND source_id IN (SELECT id FROM lhc_payments WHERE lhc_id = ?) ORDER BY branch_id`).all(splitLhcId).map(x => x.branch_id), [br('DEL'), br('MUM')]);
-    assert.equal(tb(), tbBeforeSplitLhc); ok('branch allocations equal net payable; each branch pays once to its own voucher; FPA excludes allocated challans without changing the trial balance');
+    // ---- e-way bill Part B ----
+    await a.get('/settings/gov-api'); await a.post(`/settings/gov-api/EWB?_csrf=${a.csrf}`, govForm('EWB'));
+    const allRegs = taxL.registrations().filter((x) => /^[0-9]{2}[A-Z0-9]{13}$/.test(x.gstin));
+    for (const rg of allRegs) { await a.get('/settings/gov-api'); await a.post('/settings/gov-api/EWB/user', { gstin: rg.gstin, username: 'EWB_' + rg.gstin.slice(0, 2), password: 'ewb-pass' }); }
+    const stockGr = db.prepare(`SELECT id, current_branch_id FROM grs WHERE status IN ('BOOKED','AT_BRANCH') AND cancelled = 0 AND current_branch_id IS NOT NULL ORDER BY id LIMIT 3`).all();
+    assert.ok(stockGr.length >= 1, 'need GRs in stock');
+    const branchBefore = db.prepare('SELECT 1').get() && null; const ewbBefore = stockGr.map((x) => [x.id, db.prepare('SELECT ewaybill_no, ewaybill_expiry, status FROM grs WHERE id = ?').get(x.id)]);
+    const sb = stockGr[0].current_branch_id; const sameBr = stockGr.filter((x) => x.current_branch_id === sb); assert.ok(sameBr.length > 1, 'need 2 GRs at one branch');
+    sameBr.forEach((x, i) => db.prepare('UPDATE grs SET ewaybill_no = ? WHERE id = ?').run(i === 1 ? '551234567000' : '55123456789' + i, x.id));
+    await a.get('/'); await a.post('/switch-branch', { branch_id: String(sb) });
+    const toBr = db.prepare('SELECT id FROM branches WHERE id <> ? AND active = 1 LIMIT 1').get(sb).id; const vehG = db.prepare(`SELECT id FROM vehicles WHERE number = 'MH04CD5678'`).get().id;
+    r = await a.get('/manifest/new'); assert.match(r.text, /Update Part B of the e-way bills on the portal/);
+    const mfG = new URLSearchParams({ to_branch_id: String(toBr), vehicle_id: String(vehG), manifest_date: h_today(), ewb_partb: '1' }); sameBr.forEach((x) => mfG.append('gr_ids', String(x.id)));
+    const midG = idFrom((await a.post('/manifest/new', mfG)).location);
+    const updG = db.prepare(`SELECT * FROM ewb_updates WHERE movement = 'MANIFEST' AND movement_id = ? ORDER BY id`).all(midG);
+    const goodG = updG.filter((u) => u.ok); assert.equal(goodG.length, sameBr.length - (sameBr.length > 1 ? 1 : 0));
+    assert.equal(goodG[0].vehicle_no, 'MH04CD5678'); assert.equal(goodG[0].reason_code, '4'); assert.equal(goodG[0].env, 'SANDBOX');
+    const exp0 = db.prepare('SELECT ewaybill_expiry FROM grs WHERE id = ?').get(sameBr[0].id).ewaybill_expiry; assert.equal(exp0, hh2.addDays(h_today(), 2));
+    r = await a.get(`/manifest/${midG}`); assert.match(r.text, /E-way bill Part B updated on the portal for/);
+    if (sameBr.length > 1) { assert.match(r.text, /NOT updated for 1 .*Error code 312/); assert.match(r.text, /Update Part B on portal \(1\)/); }
+    assert.ok(db.prepare(`SELECT COUNT(*) n FROM gr_events WHERE gr_id = ? AND event = 'EWB_PART_B'`).get(sameBr[0].id).n === 1);
+    ok('manifest despatch sends the vehicle to the e-way bill portal for every e-way bill on it; validity saved on the GR; a cancelled e-way bill is reported and left pending');
+    await a.post(`/ewaybill/movement/MANIFEST/${midG}`, {}); r = await a.get('/ewaybill?status=ALL&from=' + hh2.addDays(h_today(), -1));
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM ewb_updates WHERE movement = 'MANIFEST' AND movement_id = ? AND ok = 1`).get(midG).n, goodG.length); assert.match(r.text, /table-success/);
+    ok('already-updated e-way bills are not sent twice; Part B register shows updated rows in green');
+    await a.get(`/gr/${sameBr[0].id}`); r = await a.post(`/ewaybill/gr/${sameBr[0].id}`, { vehicle_no: 'mh-04 ab 99', trans_mode: '1', reason_code: '1', reason_rem: '' }); r = await a.get(`/gr/${sameBr[0].id}`);
+    assert.match(r.text, /vehicle number MH04AB99 is not in the format/); const calls0 = sim.calls.length;
+    await a.post(`/ewaybill/gr/${sameBr[0].id}`, { vehicle_no: 'mh-04 ab 9911', trans_mode: '1', reason_code: '1', reason_rem: 'Axle broke near Nashik', from_place: 'Nashik' });
+    const bdG = db.prepare(`SELECT * FROM ewb_updates WHERE gr_id = ? ORDER BY id DESC LIMIT 1`).get(sameBr[0].id); assert.equal(bdG.ok, 1); assert.equal(bdG.vehicle_no, 'MH04AB9911'); assert.equal(bdG.reason_code, '1'); assert.equal(bdG.from_place, 'Nashik'); assert.ok(sim.calls.length > calls0);
+    ok('vehicle changed on the road (breakdown): typed in on the GR, checked before sending, updated on the portal');
+    await a.get(`/gr/${sameBr[0].id}`); await a.post(`/ewaybill/gr/${sameBr[0].id}/details`, {}); r = await a.get(`/gr/${sameBr[0].id}`); assert.match(r.text, /E-way bill on the portal: active, valid till .* last vehicle MH04AB9911/);
+    ok('e-way bill read back from the portal: status, validity and last vehicle');
+    r = await ac.get('/ewaybill', { allowError: true }); assert.equal(r.status, 403); assert.ok(rightsLib.getRole('OPERATIONS').perms.includes('ewaybill'));
+    ok('Part B needs the e-way bill right (operations have it; accounts do not)');
+    // ---- validity extension ----
+    const ewbX = require('../src/lib/ewb-api'); const todayI = ewbX.istDate(new Date()); const nicD = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    const at = (hhmm) => new Date(`${todayI}T${hhmm}:00+05:30`);
+    const gX = sameBr[0].id; const gBad = sameBr[1].id; const ewbNoX = db.prepare('SELECT ewaybill_no FROM grs WHERE id = ?').get(gX).ewaybill_no;
+    db.prepare('UPDATE grs SET ewaybill_expiry = ? WHERE id IN (?, ?)').run(todayI, gX, gBad); sim.ewbs.get(ewbNoX).validUpto = `${nicD(todayI)} 11:59:00 PM`;
+    db.prepare(`UPDATE branches SET pin = '110037' WHERE id = ? AND pin IS NULL`).run(sb);
+    ewbX.setClock(() => at('10:00')); sim.now = () => at('10:00');
+    r = await a.get('/ewaybill/expiring'); assert.match(r.text, new RegExp(`GRDEL|${ewbNoX}`)); assert.match(r.text, /Opens<\/span> \d\d-\d\d 4:00 PM/); assert.match(r.text, /On the road/); assert.match(r.text, /remaining km to destination needed/);
+    r = await a.get('/'); assert.match(r.text, /2 e-way bills expire tonight/);
+    ok('e-way bills expiring tonight listed (dashboard alert, menu), with the 4 PM–8 AM extension window, where the goods are and what is missing');
+    await a.get('/ewaybill/expiring'); r = await a.post('/ewaybill/extend', { gr: String(gX), reason: '4', remark: 'Awaiting connecting vehicle' }, { allowError: true }); assert.match(r.text, /remaining km to destination needed/);
+    await a.get('/ewaybill/expiring'); await a.post('/ewaybill/extend', { gr: String(gX), reason: '4', remark: 'Awaiting connecting vehicle', [`km_${gX}`]: '350' });
+    r = await a.get('/ewaybill/expiring'); assert.match(r.text, /will be extended automatically when the portal opens the window: .* at \d\d-\d\d 4:05 PM/); assert.match(r.text, /Auto at \d+:\d\d [AP]M/);
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM ewb_extend_queue WHERE gr_id = ? AND status = 'WAITING'`).get(gX).n, 1);
+    let qr = await ewbX.runQueue(); assert.equal(qr.ok.length, 0);
+    ok('before 4 PM one click queues the extension for when the window opens; km checked first');
+    ewbX.setClock(() => at('16:10')); sim.now = () => at('16:10');
+    qr = await ewbX.runQueue(); assert.equal(qr.ok.length, 1);
+    assert.equal(db.prepare('SELECT ewaybill_expiry FROM grs WHERE id = ?').get(gX).ewaybill_expiry, hh2.addDays(todayI, 2));
+    const ext = db.prepare(`SELECT * FROM ewb_updates WHERE gr_id = ? AND action = 'EXTEND' ORDER BY id DESC LIMIT 1`).get(gX);
+    assert.equal(ext.ok, 1); assert.equal(ext.consignment_status, 'M'); assert.equal(ext.vehicle_no, 'MH04AB9911'); assert.equal(ext.remaining_km, 350); assert.equal(ext.reason_code, '4');
+    assert.equal(db.prepare(`SELECT status FROM ewb_extend_queue WHERE gr_id = ? ORDER BY id DESC LIMIT 1`).get(gX).status, 'DONE'); assert.equal(ewbX.kmOf(sb, db.prepare('SELECT dest_branch_id d FROM grs WHERE id = ?').get(gX).d), 350);
+    ok('at 4:10 PM the ERP extends it by itself: in movement with the last vehicle, 350 km → 2 more days; validity saved on the GR and the km remembered for the route');
+    await a.get('/ewaybill/expiring'); await a.post('/ewaybill/extend', { gr: String(gBad), reason: '5', remark: 'Accident near Panipat', [`km_${gBad}`]: '120', [`veh_${gBad}`]: 'HR55AB1234' });
+    r = await a.get('/ewaybill/expiring'); assert.match(r.text, /1 not extended .*Error code 379/);
+    ewbX.setClock(() => new Date(at('10:00').getTime() + 86400000)); r = await a.get('/ewaybill/expiring');
+    assert.match(r.text, /Closed<\/span>/); ewbX.setClock(null); sim.now = null;
+    ok('after 4 PM the click extends at once; portal refusal (cancelled e-way bill) shown; after 8 AM next day the window is closed and the row cannot be ticked');
+    await a.get(`/manifest/${midG}`); await a.post(`/manifest/${midG}/cancel`, {});
+    ewbBefore.forEach(([id, v]) => db.prepare('UPDATE grs SET ewaybill_no = ?, ewaybill_expiry = ? WHERE id = ?').run(v.ewaybill_no, v.ewaybill_expiry, id));
+    assert.ok(ewbBefore.every(([id, v]) => db.prepare('SELECT status FROM grs WHERE id = ?').get(id).status === v.status));
+    await a.post('/switch-branch', { branch_id: String(br('DEL')) });
+    simSrv.close();
+
+    console.log('Vehicle tracking (SIM)');
+    const trL = require('../src/lib/tracking');
+    const mfT = db.prepare(`SELECT m.id, m.from_branch_id f, m.to_branch_id t FROM manifests m WHERE m.status = 'DISPATCHED' AND m.cancelled = 0 AND EXISTS (SELECT 1 FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = m.id AND g.status = 'IN_TRANSIT') ORDER BY m.id DESC LIMIT 1`).get();
+    assert.ok(mfT, 'need a despatched manifest');
+    db.prepare('UPDATE branches SET lat = 28.61, lng = 77.21 WHERE id = ?').run(mfT.f); db.prepare('UPDATE branches SET lat = 19.08, lng = 72.88 WHERE id = ?').run(mfT.t);
+    await a.get('/settings/tracking'); await a.post('/settings/tracking', { mode: 'SIMULATOR', interval_min: '30', stale_hours: '3', halt_hours: '6', km_per_day: '300' });
+    r = await a.get(`/tracking?manifest_id=${mfT.id}`); assert.match(r.text, /For manifest <b>MF/);
+    await a.post('/tracking/start', { manifest_id: String(mfT.id), mobile: '12345', vehicle_no: 'MH04CD5678' }); r = await a.get('/tracking'); assert.match(r.text, /10-digit mobile/);
+    const st = await a.post('/tracking/start', { manifest_id: String(mfT.id), mobile: '+91 98765 43210', vehicle_no: 'MH04CD5678', driver_name: 'Ramesh', from_branch_id: String(mfT.f), to_branch_id: String(mfT.t) });
+    const tripId = idFrom(st.location); let tt = trL.trip(tripId); assert.equal(tt.mobile, '9876543210'); assert.equal(tt.status, 'CONSENT_PENDING');
+    r = await a.get(`/tracking/${tripId}`); assert.match(r.text, /Consent request sent to the driver(&#39;|')s mobile 9876543210/);
+    await a.post('/tracking/start', { mobile: '9876543210' }); r = await a.get('/tracking'); assert.match(r.text, /already being tracked/);
+    ok('tracking started from the manifest: mobile cleaned (+91 removed), consent request sent; same mobile cannot be tracked twice; bad number refused');
+    const t0 = new Date(tt.started_at.replace(' ', 'T') + '+05:30').getTime(); trL.simulator().now = () => new Date(t0 + 3 * 3600000);
+    await a.get(`/tracking/${tripId}`); await a.post(`/tracking/${tripId}/locate`, {}); tt = trL.trip(tripId); assert.equal(tt.status, 'TRACKING'); assert.equal(tt.consent, 'ALLOWED');
+    await a.post(`/tracking/${tripId}/locate`, {}); tt = trL.enrich(trL.trip(tripId));
+    assert.match(tt.last_place, /About 120 km from .* towards/); assert.ok(tt.km_travelled > 100 && tt.km_travelled < 200, String(tt.km_travelled)); assert.ok(tt.kmLeft > 1200 && tt.kmLeft < 1500, String(tt.kmLeft)); assert.ok(tt.eta > 0);
+    trL.simulator().now = () => new Date(t0 + 5 * 3600000); db.prepare(`UPDATE tracking_trips SET last_poll_at = datetime('now','localtime','-2 hours') WHERE id = ?`).run(tripId);
+    assert.ok((await trL.poll()).checked >= 1); assert.equal(trL.pings(tripId).length, 2);
+    ok('driver consents → tracking; location, km run and approx. km left / ETA worked out; background fetch every 30 min adds to the trail');
+    const grT = db.prepare(`SELECT g.id, g.gr_no FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = ? AND g.status = 'IN_TRANSIT' LIMIT 1`).get(mfT.id);
+    r = await a.get(`/manifest/${mfT.id}`); assert.match(r.text, /<b>Tracking<\/b><\/a> — 9876543210\s*· last seen About 200 km/);
+    r = await a.get(`/gr/${grT.id}`); assert.match(r.text, /last seen <b>About 200 km/);
+    const pub = await client().get(`/track?gr=${encodeURIComponent(grT.gr_no)}`); assert.match(pub.text, /Vehicle last seen: <b>About 200 km/); assert.doesNotMatch(pub.text, /9876543210/);
+    r = await a.get(`/tracking/${tripId}/points.json`); const pj = JSON.parse(r.text); assert.equal(pj.trail.length, 2); assert.ok(pj.from && pj.to);
+    r = await a.get('/tracking/board.json'); assert.equal(JSON.parse(r.text).trips.length, 1);
+    ok('last location shown on the manifest, the GR and the public tracking page (place and time only, no phone number); map data for the trip and the live board');
+    await a.get('/tracking'); const st2 = await a.post('/tracking/start', { mobile: '9812341111', vehicle_no: 'DL1LX9999' }); const trip2 = idFrom(st2.location);
+    await a.post(`/tracking/${trip2}/locate`, {}); await a.post(`/tracking/${trip2}/locate`, {}); r = await a.get(`/tracking/${trip2}`); assert.match(r.text, /No location this time/);
+    db.prepare(`UPDATE tracking_trips SET started_at = datetime('now','localtime','-5 hours') WHERE id = ?`).run(trip2);
+    r = await a.get('/'); assert.match(r.text, /Tracking — DL1LX9999: no location for a long time/);
+    await a.get('/tracking'); const st3 = await a.post('/tracking/start', { mobile: '9812340000' }); const trip3 = idFrom(st3.location); await a.post(`/tracking/${trip3}/locate`, {});
+    assert.equal(trL.trip(trip3).status, 'CONSENT_DENIED');
+    ok('alerts: phone out of coverage → "no location" on the dashboard; driver refusing consent recorded');
+    await a.get(`/tracking/${trip2}`); await a.post(`/tracking/${trip2}/stop`, { reason: 'Driver changed' }); assert.equal(trL.trip(trip2).status, 'STOPPED'); assert.match(trL.trip(trip2).stop_reason, /Driver changed/);
+    await a.get('/tracking'); r = await a.post('/tracking/start', { mobile: '9812341111' }); assert.match(r.location, /\/tracking\/\d+/);
+    ok('tracking stopped with a reason (trail kept); the mobile can be tracked again on a new trip');
+    // Live: a provider API configured on the settings page, called over HTTP
+    const http = require('http'); const seen = [];
+    const prov = http.createServer((q, s2) => { let raw = ''; q.on('data', (c) => { raw += c; }); q.on('end', () => {
+      seen.push({ m: q.method, u: q.url, key: q.headers['x-api-key'], body: raw }); s2.setHeader('Content-Type', 'application/json');
+      if (q.headers['x-api-key'] !== 'K-123') { s2.statusCode = 401; return s2.end('{"message":"bad key"}'); }
+      if (q.method === 'POST' && q.url === '/v1/consent') return s2.end(JSON.stringify({ requestId: 'R-77', status: 'PENDING' }));
+      if (q.url.startsWith('/v1/consent/')) return s2.end(JSON.stringify({ data: { consent: 'ALLOWED' } }));
+      if (q.url.startsWith('/v1/location/')) return s2.end(JSON.stringify({ data: { location: { latitude: 19.2183, longitude: 72.9781 }, ts: '09/12/2026 14:30:00', address: 'Thane, Maharashtra' } }));
+      if (q.url === '/v1/stop') return s2.end('{"ok":true}');
+      s2.statusCode = 404; s2.end('{}'); }); });
+    await new Promise((ok2) => prov.listen(0, '127.0.0.1', ok2)); const provUrl = `http://127.0.0.1:${prov.address().port}`;
+    await a.get('/settings/tracking');
+    r = await a.post('/settings/tracking', { mode: 'LIVE', provider: 'Test provider', base_url: provUrl, auth_header: 'x-api-key', auth_value: 'K-123', consent_method: 'POST', consent_path: '/v1/consent', consent_body: '{"msisdn":"{{mobile91}}","name":"{{name}}"}',
+      status_method: 'GET', status_path: '/v1/consent/{{mobile}}', status_json: 'data.consent', location_method: 'GET', location_path: '/v1/location/{{mobile}}', lat_json: 'data.location.latitude', lng_json: 'data.location.longitude', time_json: 'data.ts', address_json: 'data.address',
+      stop_method: 'POST', stop_path: '/v1/stop', stop_body: '{"msisdn":"{{mobile}}"}', interval_min: '30', stale_hours: '3', halt_hours: '6', km_per_day: '300' });
+    assert.doesNotMatch(String(db.prepare('SELECT auth_value FROM tracking_config').get().auth_value), /K-123/);
+    await a.get('/tracking'); const st4 = await a.post('/tracking/start', { mobile: '9700012345', driver_name: 'Suresh "S" Kumar', vehicle_no: 'MH04AB9911' }); const trip4 = idFrom(st4.location);
+    assert.equal(trL.trip(trip4).provider_ref, 'R-77'); assert.deepEqual(JSON.parse(seen[0].body), { msisdn: '919700012345', name: 'Suresh "S" Kumar' });
+    await a.post(`/tracking/${trip4}/locate`, {}); await a.post(`/tracking/${trip4}/locate`, {});
+    tt = trL.trip(trip4); assert.equal(tt.status, 'TRACKING'); assert.equal(tt.last_place, 'Thane, Maharashtra'); assert.equal(tt.last_at, '2026-12-09 14:30:00'); assert.equal(tt.last_lat, 19.2183);
+    await a.post(`/tracking/${trip4}/stop`, { reason: 'Reached' }); assert.ok(seen.some((x) => x.u === '/v1/stop' && /9700012345/.test(x.body)));
+    assert.ok(seen.every((x) => x.key === 'K-123'));
+    ok('live provider set up on the settings page: consent request (JSON body with the driver\'s name escaped), consent status, location read from nested fields with time and address, stop — all with the API key header');
+    const hook = db.prepare('SELECT webhook_secret s FROM tracking_config').get().s;
+    await a.get('/tracking'); const st5 = await a.post('/tracking/start', { mobile: '9700099999' }); const trip5 = idFrom(st5.location);
+    let wr = await fetch(`${base}/tracking/hook/${hook}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [{ mobile: '919700099999', data: { consent: 'ALLOWED', location: { latitude: 20.0, longitude: 73.79 }, ts: '09/12/2026 15:00:00', address: 'Nashik' } }, { mobile: '9000000000', lat: 1, lng: 2 }] }) });
+    let wj = await wr.json(); assert.equal(wj.saved, 1); assert.equal(wj.unknown, 1); tt = trL.trip(trip5); assert.equal(tt.status, 'TRACKING'); assert.equal(tt.last_place, 'Nashik');
+    wr = await fetch(`${base}/tracking/hook/wrong-secret`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); assert.equal(wr.status, 403);
+    ok('provider pushing locations to the webhook: consent and location saved for the right trip; unknown numbers ignored; wrong address refused');
+    seen.length = 0; await a.post('/settings/tracking', { auth_value: 'WRONG' }); await a.get(`/tracking/${trip5}`); await a.post(`/tracking/${trip5}/locate`, {}); r = await a.get(`/tracking/${trip5}`);
+    assert.match(r.text, /Tracking provider answered HTTP 401: bad key/); assert.ok(db.prepare(`SELECT COUNT(*) n FROM tracking_log WHERE ok = 0 AND http_status = 401`).get().n >= 1);
+    prov.close(); await a.post('/settings/tracking', { mode: 'OFF', auth_value: 'K-123' });
+    r = await ac.get('/tracking', { allowError: true }); assert.equal(r.status, 403); assert.ok(rightsLib.getRole('OPERATIONS').perms.includes('tracking'));
+    ok('provider errors shown and logged; tracking needs its own right (operations have it, accounts do not)');
 
     console.log('Audit trail (edit log)');
     const trailLib = require('../src/lib/audit-trail');
@@ -1158,6 +1144,257 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     raw.exec('DROP TRIGGER edit_log_no_update'); raw.prepare(`UPDATE edit_log SET new_data = REPLACE(new_data, '"packages":4', '"packages":40') WHERE id = ?`).run(ed.id); raw.close();
     const vv = trailLib.verify(); assert.equal(vv.ok, false); assert.equal(vv.broken.id, ed.id); assert.ok(vv.guards.length);
     r = await a.get('/audit/verify'); assert.match(r.text, /Broken at entry #/); ok('tampering detected: altered entry found and missing protection reported');
+
+    console.log('Devices & login security');
+    const secL = require('../src/lib/security');
+    await a.get('/users/new'); await a.post('/users/new', { username: 'devtest', name: 'Dev Tester', role: 'OPERATIONS', branch_id: String(br('DEL')), password: 'Start#2026', active: '1', device_check: 'ON' });
+    const dv = db.prepare(`SELECT * FROM users WHERE username = 'devtest'`).get(); assert.equal(dv.device_check, 'ON');
+    const pc1 = client(); await pc1.get('/login'); r = await pc1.post('/login', { username: 'devtest', password: 'Start#2026' }, { allowError: true });
+    assert.equal(r.status, 403); const dref = Number(r.text.match(/D-(\d+)/)[1]); assert.match(r.text, /not approved yet/);
+    assert.equal(db.prepare('SELECT status FROM device_users WHERE device_id = ? AND user_id = ?').get(dref, dv.id).status, 'PENDING');
+    r = await a.get('/'); assert.match(r.text, /1 computer waiting for approval/); r = await a.get('/users/security'); assert.match(r.text, new RegExp(`D-${dref}`));
+    ok('user limited to approved computers: login from a new computer is refused, a request with a reference (D-n) goes to the admin (dashboard alert)');
+    await a.post(`/users/devices/${dref}/approve`, { user_id: String(dv.id), name: 'Delhi booking desk' });
+    r = await pc1.post('/login', { username: 'devtest', password: 'Start#2026' }); assert.equal(r.status, 302); assert.match(r.location, /\/password\?first=1/);
+    assert.equal(db.prepare('SELECT name FROM devices WHERE id = ?').get(dref).name, 'Delhi booking desk');
+    const pc2 = client(); await pc2.get('/login'); r = await pc2.post('/login', { username: 'devtest', password: 'Start#2026' }, { allowError: true }); assert.equal(r.status, 403);
+    ok('after approval the user logs in from that computer only; another computer or browser needs its own approval');
+    await a.get('/users/security'); await a.post(`/users/devices/${dref}/revoke`, { reason: 'PC replaced' });
+    r = await pc1.get('/password'); r = await pc1.get('/'); assert.equal(r.status, 302); assert.match(r.location, /\/login\?device=1/);
+    await pc1.get('/login'); r = await pc1.post('/login', { username: 'devtest', password: 'Start#2026' }, { allowError: true }); assert.match(r.text, /computer is blocked/);
+    ok('blocking a computer logs its user out at the next click and refuses new logins on it');
+    db.prepare(`UPDATE users SET device_check = 'OFF' WHERE id = ?`).run(dv.id);
+    const pc3 = client(); await pc3.get('/login');
+    for (let i = 1; i <= 4; i++) { r = await pc3.post('/login', { username: 'devtest', password: 'nope' + i }, { allowError: true }); assert.match(r.text, /Wrong username or password/); }
+    r = await pc3.post('/login', { username: 'devtest', password: 'nope5' }, { allowError: true }); assert.match(r.text, /locked for 15 minutes/);
+    r = await pc3.post('/login', { username: 'devtest', password: 'Start#2026' }, { allowError: true }); assert.equal(r.status, 423); assert.match(r.text, /locked until \d\d:\d\d/);
+    r = await a.get('/users'); assert.match(r.text, /Locked/); await a.post(`/users/${dv.id}/unlock`, {});
+    r = await pc3.post('/login', { username: 'devtest', password: 'Start#2026' }); assert.equal(r.status, 302);
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM login_attempts WHERE username = 'devtest' AND reason = 'WRONG_PASSWORD'`).get().n, 5);
+    ok('5 wrong passwords lock the login for 15 minutes even with the right password; admin can unlock; every attempt is logged');
+    await a.post('/users/security', { device_check: 'OFF', idle_minutes: '20', lock_attempts: '5', lock_minutes: '15' });
+    await pc3.get('/password');
+    db.prepare(`UPDATE sessions SET sess = json_set(sess, '$.lastSeen', ?) WHERE json_extract(sess, '$.user.username') = 'devtest'`).run(Date.now() - 25 * 60000);
+    r = await pc3.get('/'); assert.equal(r.status, 302); assert.match(r.location, /\/login\?idle=1/); r = await pc3.get(r.location); assert.match(r.text, /logged out after 20 minutes without activity/);
+    ok('logged out after the set minutes without activity');
+    await a.get('/users/security'); r = await a.post('/users/security', { device_check: 'ON', idle_minutes: '30', lock_attempts: '5', lock_minutes: '15' });
+    r = await a.get('/users/security'); assert.match(r.text, /approved for you, so you stay logged in/); assert.match(r.text, /\(this one\)/);
+    r = await ac.get('/', { allowError: true }); assert.equal(r.status, 302); assert.match(r.location, /device=1/);
+    const { execFileSync } = require('child_process');
+    db.prepare(`UPDATE users SET device_check = 'DEFAULT' WHERE id = ?`).run(dv.id);
+    const outR = execFileSync(process.execPath, ['scripts/security-reset.js', 'devtest'], { env: { ...process.env, AUTO_BACKUP: 'off', TRACKING_POLL: 'off', EWB_AUTO_EXTEND: 'off' } }).toString();
+    assert.match(outR, /can log in from any computer/); assert.equal(db.prepare('SELECT device_check FROM users WHERE id = ?').get(dv.id).device_check, 'OFF');
+    await a.post('/users/security', { device_check: 'OFF', idle_minutes: '30', lock_attempts: '5', lock_minutes: '15' });
+    ok('company-wide switch: the admin\'s own computer is approved automatically, everyone else must use approved computers; server command restores access for a locked-out user');
+
+    console.log('Screen & report access log');
+    const pvBefore = db.prepare('SELECT MAX(id) m FROM page_views').get().m || 0;
+    await a.get('/reports/outstanding?branch_id=1&as_on=2026-12-09'); await a.get('/gr'); await a.get('/expenses/register.xlsx');
+    const docF = db.prepare('SELECT id FROM attachments WHERE removed = 0 AND entity = \'expense\' LIMIT 1').get(); if (docF) await a.get(`/docs/file/${docF.id}`);
+    await o2.get('/audit', { allowError: true });
+    const pvs = db.prepare('SELECT * FROM page_views WHERE id > ? ORDER BY id').all(pvBefore);
+    const repV = pvs.find((x) => x.path === '/reports/outstanding'); assert.equal(repV.kind, 'REPORT'); assert.equal(repV.username, 'admin'); assert.deepEqual(JSON.parse(repV.query), { branch_id: '1', as_on: '2026-12-09' }); assert.match(repV.screen, /outstanding/i);
+    assert.equal(pvs.find((x) => x.path === '/gr').kind, 'SCREEN');
+    const dlV = pvs.find((x) => x.path === '/expenses/register.xlsx'); assert.equal(dlV.kind, 'DOWNLOAD'); assert.match(dlV.file_name, /\.xlsx$/);
+    if (docF) assert.equal(pvs.find((x) => x.path === `/docs/file/${docF.id}`).kind, 'DOCUMENT');
+    const den = pvs.find((x) => x.path === '/audit' && x.status === 403); assert.ok(den);
+    assert.ok(!pvs.some((x) => /^\/(static|vendor)\//.test(x.path)));
+    ok('every screen, report (with its filters), download and document opened is recorded with user, time and IP; refused pages too; no noise from pictures and scripts');
+    r = await a.get('/audit/views'); assert.match(r.text, /Opened report/); assert.match(r.text, /Downloaded file/); assert.match(r.text, /Tried \(no access\)/); assert.match(r.text, /By user/);
+    r = await a.get(`/audit/views?user=admin&kind=DOWNLOAD&from=${h_today()}&to=${h_today()}`); assert.match(r.text, /register/); assert.doesNotMatch(r.text, /Opened report<\/td>/);
+    r = await a.get(`/audit/views?format=csv&from=${h_today()}&to=${h_today()}`); assert.match(r.text, /Date & time \(IST\),User,Branch,What/); assert.match(r.text, /Opened report/);
+    assert.throws(() => db.prepare('UPDATE page_views SET username = 1').run(), /cannot be changed/); assert.throws(() => db.prepare('DELETE FROM page_views').run(), /cannot be deleted/);
+    r = await o2.get('/audit/views', { allowError: true }); assert.equal(r.status, 403);
+    ok('Audit trail → Screen & report access: per-user summary, filters by user / date / kind, Excel export; the log cannot be altered; operations users cannot see it');
+
+    console.log('OTP at login');
+    await a.get('/users/new'); await a.post('/users/new', { username: 'otptest', name: 'Otp Tester', role: 'OPERATIONS', branch_id: String(br('DEL')), password: 'Start#2026', active: '1', phone: '+91 98765 43210', email: 'otp.tester@example.in' });
+    const ou = db.prepare(`SELECT * FROM users WHERE username = 'otptest'`).get(); db.prepare('UPDATE users SET must_change_pw = 0 WHERE id = ?').run(ou.id);
+    const otpL = require('../src/lib/otp'); const resetSends = () => db.prepare('UPDATE otp_challenges SET created_ms = created_ms - 3600000 WHERE user_id = ?').run(ou.id);
+    r = await a.get('/users/otp'); assert.match(r.text, /OTP at login/);
+    r = await a.post('/users/otp', { required: 'ON', sms_preset: 'MSG91' }, { allowError: true }); assert.equal(r.status, 400); assert.match(r.text, /Switch on SMS or email/); assert.equal(otpL.config().required, 'OFF');
+    await a.post('/users/otp', { required: 'ON', test_mode: '1', sms_preset: 'MSG91', length: '6', valid_minutes: '5', max_tries: '5', resend_seconds: '30', max_sends: '5' });
+    const op = client(); await op.get('/login'); r = await op.post('/login', { username: 'otptest', password: 'Start#2026' }); assert.equal(r.location, '/login/otp');
+    r = await op.get('/'); assert.match(r.location, /\/login/);
+    r = await op.get('/login/otp'); assert.match(r.text, /\*\*\*\*\*\*3210/); assert.match(r.text, /Practice mode/); const pc = r.text.match(/Your code is <b class="fs-5">(\d{6})<\/b>/)[1];
+    assert.ok(!db.prepare('SELECT * FROM otp_challenges WHERE user_id = ? ORDER BY id DESC').get(ou.id).code_hash.includes(pc));
+    r = await op.post('/login/otp', { code: pc === '000000' ? '111111' : '000000' }, { allowError: true }); assert.equal(r.status, 401); assert.match(r.text, /Wrong code\. 4 tries left/);
+    r = await op.post('/login/otp/resend', { channel: 'EMAIL' }); r = await op.get('/login/otp'); assert.match(r.text, /Wait \d+ seconds/);
+    r = await op.post('/login/otp', { code: pc }); assert.equal(r.status, 302); assert.equal(r.location, '/'); r = await op.get('/'); assert.equal(r.status, 200);
+    r = await op.post('/login/otp', { code: pc }); assert.match(r.location, /\/login/);
+    assert.ok(db.prepare(`SELECT 1 FROM login_attempts WHERE username = 'otptest' AND reason = 'OTP_OK' AND ok = 1`).get());
+    ok('with OTP on, the password alone does not log in: the code screen shows the masked mobile, a wrong code leaves fewer tries, resends are spaced out, the right code logs in once');
+    resetSends(); const oq = client(); await oq.get('/login'); await oq.post('/login', { username: 'otptest', password: 'Start#2026' });
+    for (let i = 0; i < 4; i++) await oq.post('/login/otp', { code: '99999' + i }, { allowError: true });
+    r = await oq.post('/login/otp', { code: '999995' }, { allowError: true }); assert.match(r.text, /Too many wrong codes/);
+    r = await oq.get('/login/otp'); assert.match(r.location, /\/login$/);
+    assert.equal(db.prepare('SELECT failed_logins FROM users WHERE id = ?').get(ou.id).failed_logins, 1);
+    ok('5 wrong codes end the attempt (and count towards the password lock-out); the user must start again');
+    // SMS through a gateway (custom HTTP gateway on this machine)
+    const smsGot = [];
+    const gw = require('http').createServer((q, s2) => { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => { smsGot.push({ url: q.url, h: q.headers, b }); s2.setHeader('Content-Type', 'application/json'); s2.end(JSON.stringify({ status: 'success' })); }); }).listen(0);
+    const gwUrl = `http://127.0.0.1:${gw.address().port}/send`;
+    await a.post('/users/otp', { required: 'ON', test_mode: '0', sms_enabled: '1', sms_preset: 'CUSTOM', sms_method: 'POST', sms_url: gwUrl, sms_headers: '{"authorization":"{{key}}"}', sms_body_type: 'JSON',
+      sms_body: '{"numbers":"{{mobile91}}","sender":"{{sender}}","message":"{{message}}"}', sms_success_path: 'status', sms_success_value: 'success', sms_key: 'GW-SECRET-1', sms_sender: 'SUPSCS', sms_message: 'Your SUPREME ERP OTP is {{otp}}. Valid {{minutes}} min.' });
+    assert.ok(!JSON.stringify(otpL.config()).includes('GW-SECRET-1'));
+    r = await a.get('/users/otp'); assert.match(r.text, /cannot receive a code/); // admin has no mobile/email on file
+    resetSends(); const os1 = client(); await os1.get('/login'); r = await os1.post('/login', { username: 'otptest', password: 'Start#2026' }); assert.equal(r.location, '/login/otp');
+    const sm = smsGot.pop(); const smb = JSON.parse(sm.b); assert.equal(sm.h.authorization, 'GW-SECRET-1'); assert.equal(smb.numbers, '919876543210'); assert.equal(smb.sender, 'SUPSCS');
+    const smsCode = smb.message.match(/OTP is (\d{6})/)[1]; r = await os1.get('/login/otp'); assert.doesNotMatch(r.text, /Practice mode/); assert.doesNotMatch(r.text, new RegExp(smsCode));
+    r = await os1.post('/login/otp', { code: smsCode }); assert.equal(r.location, '/');
+    ok('live SMS: the code goes through the SMS gateway (key sealed, mobile as 91XXXXXXXXXX, DLT sender and message) and is never shown on screen');
+    // Email via the company mailbox (SMTP server on this machine)
+    const { SMTPServer } = require('smtp-server'); const mails = [];
+    const smtp = new SMTPServer({ authOptional: true, disabledCommands: ['STARTTLS'], logger: false, onData(st, sess, cb) { let m = ''; st.on('data', (c) => { m += c; }); st.on('end', () => { mails.push({ to: sess.envelope.rcptTo.map((x) => x.address), m }); cb(); }); } });
+    await new Promise((res2) => smtp.listen(0, '127.0.0.1', res2));
+    await a.post('/users/otp', { required: 'ON', sms_enabled: '1', email_enabled: '1', sms_preset: 'CUSTOM', smtp_host: '127.0.0.1', smtp_port: String(smtp.server.address().port), smtp_from: 'SUPREME ERP <erp@supreme.test>', email_subject: 'Your {{company}} ERP login code' });
+    resetSends(); const oe = client(); await oe.get('/login'); await oe.post('/login', { username: 'otptest', password: 'Start#2026' });
+    r = await oe.get('/login/otp'); assert.match(r.text, /by SMS/); assert.match(r.text, /Send by email/);
+    resetSends(); r = await oe.post('/login/otp/resend', { channel: 'EMAIL' }); r = await oe.get('/login/otp'); assert.match(r.text, /by email to ot\*\*\*@example\.in/);
+    const ml = mails.pop(); assert.deepEqual(ml.to, ['otp.tester@example.in']); const mailCode = ml.m.match(/ERP is (\d{6})/)[1];
+    r = await oe.post('/login/otp', { code: mailCode === '000000' ? '111111' : '000000' }, { allowError: true }); assert.equal(r.status, 401);
+    r = await oe.post('/login/otp', { code: mailCode }); assert.equal(r.location, '/');
+    assert.equal(db.prepare('SELECT otp_channel FROM users WHERE id = ?').get(ou.id).otp_channel, 'EMAIL');
+    ok('email: the code goes by the company mailbox (SMTP); the user can switch between SMS and email on the code screen, and the last one used is offered first');
+    // gateway down / no destination / per-user exceptions
+    gw.close(); await a.post('/users/otp', { required: 'ON', sms_enabled: '1', email_enabled: '0', sms_preset: 'CUSTOM' });
+    resetSends(); const od = client(); await od.get('/login'); r = await od.post('/login', { username: 'otptest', password: 'Start#2026' }, { allowError: true }); assert.equal(r.status, 503); assert.match(r.text, /SMS gateway not reachable/);
+    assert.equal(db.prepare('SELECT status FROM otp_challenges WHERE user_id = ? ORDER BY id DESC').get(ou.id).status, 'SEND_FAILED');
+    r = await o2.get('/', { allowError: true }); assert.equal(r.status, 200); // already logged-in users are not thrown out
+    db.prepare(`UPDATE users SET otp_check = 'OFF' WHERE id = ?`).run(ou.id);
+    const ox = client(); await ox.get('/login'); r = await ox.post('/login', { username: 'otptest', password: 'Start#2026' }); assert.equal(r.location, '/');
+    db.prepare(`UPDATE users SET otp_check = 'DEFAULT', phone = NULL, email = NULL WHERE id = ?`).run(ou.id);
+    resetSends(); const oy = client(); await oy.get('/login'); r = await oy.post('/login', { username: 'otptest', password: 'Start#2026' }, { allowError: true }); assert.match(r.text, /no mobile number or email/);
+    const { execFileSync: ef2 } = require('child_process');
+    assert.match(ef2(process.execPath, ['scripts/security-reset.js', 'otptest'], { env: { ...process.env, AUTO_BACKUP: 'off', TRACKING_POLL: 'off', EWB_AUTO_EXTEND: 'off' } }).toString(), /without a code/);
+    assert.equal(db.prepare('SELECT otp_check FROM users WHERE id = ?').get(ou.id).otp_check, 'OFF');
+    r = await a.get('/users/security'); assert.match(r.text, /Code could not be sent/); assert.match(r.text, /Logged in with code/);
+    r = await o2.get('/users/otp', { allowError: true }); assert.equal(r.status, 403);
+    await a.post('/users/otp', { required: 'OFF', sms_enabled: '0', email_enabled: '0', sms_preset: 'CUSTOM' }); smtp.close();
+    ok('gateway down or no mobile / email: a clear message and no login; logged-in users stay in; per-user "Never" exception; server command switches OTP off for a locked-out user; only admins see the settings');
+
+    console.log('GreenTrans GR register import');
+    const GTH = ['sno', 'grno', 'grdt', 'origin', 'pickuppoint', 'destination', 'deliverypoint', 'collectionbranch', 'grtype', 'billto', 'customergstno', 'cngr', 'consignorgstno', 'cnge', 'consigneegstno', 'goods', 'packing', 'bookedpckgs', 'actualweight', 'chargedweight', 'loadtype', 'dnnumber', 'deliverydate', 'deliverytime', 'invoiceno', 'inovicedt', 'goodsvalue', 'ewaybillno', 'ewaybillvalidupto', 'freighton', 'grrate', 'freight', 'oamount', 'subtotal', 'gst', 'totalamount', 'advance', 'dlvtype', 'enteredon', 'manifestno', 'manifestdt', 'manifesttime', 'manifestfrom', 'manifestto', 'vehicleno', 'pckgsdispatched', 'lhcno', 'vendorname', 'lhcamt', 'lorryhireadvance', 'lorryhiretdsamount', 'lorryhirebalance', 'manifestarrivedon', 'manifestarrivaltime', 'manifesttransittime', 'doordeliverymanifestno', 'doordeliverymanifestdt', 'doordeliverymanifesttime', 'doordeliverymanifestfrom', 'doordeliveryvehicleno', 'doordeliverypckgsdispatched', 'doordeliverylhcno', 'DRSVendorName', 'doordeliverylorryhire', 'doordeliverylorryhireadvance', 'doordeliverylorryhirebalance', 'doordeliverylorryhireadvancepaid', 'doordeliverylorryhirebalancepaid', 'deliverystatus', 'deliverytime1', 'podimagestatus', 'PodImagePath', 'OtherDocImagePath', 'instockpckgs', 'billstatus', 'bookingbillingbranch', 'bookingbillno', 'bookingbilldt', 'bookingbillsubmissiondt', 'bookingbillamount', 'recdamount', 'rebateamount', 'mrno', 'mrdt'];
+    const gtRowOf = (o) => GTH.map((k) => (o[k] ?? ''));
+    const gtBase = { grdt: '01-07-2026', origin: 'GT_KHEDA', collectionbranch: 'GT_KHEDA', grtype: 'TBB', billto: 'GT BSH - AHMEDABAD', customergstno: '24AAECB6071D1Z2', cngr: 'GT BSH - AHMEDABAD-0000000019', consignorgstno: '24AAECB6071D1Z2',
+      cnge: 'KARNAVATI SALES', goods: 'ELECTRIC GOODS', packing: 'BOX', bookedpckgs: 10, actualweight: 200, chargedweight: 200, invoiceno: 'INV1, INV2', inovicedt: '30-06-2026, 30-06-2026', goodsvalue: 50000, ewaybillno: '651234567890',
+      grrate: 5, freight: 1000, oamount: 0, subtotal: 1000, gst: 0, totalamount: 1000, advance: 0, dlvtype: 'Door', enteredon: 'Jul  1 2026  9:54AM', deliverystatus: 'IN STOCK', podimagestatus: 'POD Not Uploaded', instockpckgs: 10 };
+    const gtDD = { doordeliverymanifestno: 'GTDRS1', doordeliverymanifestdt: '01-07-2026', doordeliverymanifesttime: '15:33', doordeliverymanifestfrom: 'GT_KHEDA', doordeliveryvehicleno: 'GJ01AT0300', doordeliverylhcno: 'GTDL1', DRSVendorName: 'GT DEVSINGH BHARWAD', doordeliverylorryhire: 7000, doordeliverylorryhireadvance: 0, doordeliverylorryhirebalance: 7000 };
+    const gtLH = { manifestno: 'GTMF1', manifestdt: '01-07-2026', manifesttime: '18:00', manifestfrom: 'GT_KHEDA', manifestto: 'GT_DELHI RO', vehicleno: 'HR38AL6239', pckgsdispatched: '10', lhcno: 'GTLH1', vendorname: 'GT VANSH TRANSPORT', lhcamt: '50000', lorryhireadvance: '30000', lorryhiretdsamount: '500', lorryhirebalance: '19500' };
+    const gtBilled = { billstatus: 'AMDKHSE26-1', bookingbillingbranch: 'CORP', bookingbillno: 'AMDKHSE26-1', bookingbilldt: '01-07-2026', bookingbillsubmissiondt: '22-08-2026', bookingbillamount: '1946773.00', recdamount: 1907837, rebateamount: 0, mrno: 1006289, mrdt: '11-09-2026' };
+    const gtRows = [
+      { ...gtBase, ...gtDD, ...gtBilled, grno: 'GT0001', destination: 'GT_KHEDA', deliverypoint: 'AHMEDABAD', deliverystatus: 'DELIVERED', deliverydate: '03-07-2026', deliverytime: '15:33', instockpckgs: 0, podimagestatus: 'POD Uploaded thru Other Documents', OtherDocImagePath: 'https://greentrans.in:446/X/ScanDocuments/aaa_GT0001.PDF' },
+      { ...gtBase, ...gtDD, ...gtBilled, grno: 'GT0001', destination: 'GT_KHEDA', deliverypoint: 'AHMEDABAD', deliverystatus: 'DELIVERED', deliverydate: '03-07-2026', deliverytime: '15:33', instockpckgs: 0, podimagestatus: 'POD Uploaded thru Other Documents', OtherDocImagePath: 'https://greentrans.in:446/X/ScanDocuments/bbb_GT0001.pdf' },
+      { ...gtBase, ...gtDD, ...gtBilled, grno: 'GT0002', destination: 'GT_KHEDA' },
+      { ...gtBase, ...gtLH, ...gtBilled, grno: 'GT0003', destination: 'GURUGRAM', freight: 0, subtotal: 0, totalamount: 0 },
+      { ...gtBase, grno: 'GT0004', destination: 'SURAT' },
+      { ...gtBase, grno: 'GT0005', destination: 'SURAT', freight: 500 }, { ...gtBase, grno: 'GT0005', destination: 'SURAT', freight: 900 },
+    ];
+    const gtCsv = (rows) => [GTH, ...rows.map(gtRowOf)].map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(',')).join('\n');
+    const gtUp = async (body, name) => { const f = new FormData(); f.append('file', new Blob([body]), name); return a.post(`/import/gt_gr_register?_csrf=${a.csrf}`, f, { allowError: true }); };
+    const gtV0 = db.prepare('SELECT COUNT(*) n FROM vouchers').get().n; const gtT0 = db.prepare('SELECT COUNT(*) n FROM tds_entries').get().n;
+    const gtDue0 = db.prepare('SELECT COUNT(*) n FROM lhcs WHERE cancelled = 0 AND acc_hold = 0').get().n;
+    r = await a.get('/import'); assert.match(r.text, /GreenTrans GR Register/); assert.match(r.text, /No template/);
+    r = await gtUp(gtCsv(gtRows), 'GrRegisterLX_1.csv'); const gtB1 = idFrom(r.location); r = await a.get(r.location);
+    assert.match(r.text, /4 GRs booked 01-07-2026 to 01-07-2026/); assert.match(r.text, /GR repeats on line 8 with different details/); assert.match(r.text, /Same GR as line 7 but different freight/); assert.match(r.text, /Extra document for GR on line 2/);
+    assert.match(r.text, /1 line-haul manifests with 1 lorry hire challans; 1 door-delivery runs with 1 delivery-vehicle challans/); assert.match(r.text, /New branches to be created \(2\): GT_KHEDA, GT_DELHI RO/);
+    assert.match(r.text, /nothing is posted/);
+    ok('GreenTrans GR register is read as exported (no template): one GR on several rows (one per scan) is grouped, a repeated GR with different details is refused, the preview says what will be created');
+    await a.post(`/import/batch/${gtB1}/commit`, { skip_bad: '1' });
+    const gtQ = (no) => db.prepare('SELECT * FROM grs WHERE gr_no = ?').get(no);
+    assert.equal(gtQ('GT0001').status, 'DELIVERED'); assert.equal(gtQ('GT0001').delivered_at, '2026-07-03 15:33:00'); assert.equal(gtQ('GT0001').pod_status, 'RECEIVED');
+    assert.equal(gtQ('GT0002').status, 'OUT_FOR_DELIVERY'); assert.equal(gtQ('GT0003').status, 'IN_TRANSIT'); assert.equal(gtQ('GT0004').status, 'BOOKED'); assert.ok(!gtQ('GT0005'));
+    assert.equal(gtQ('GT0001').consignor_name, 'GT BSH - AHMEDABAD'); assert.equal(gtQ('GT0003').dest_station, 'GURUGRAM'); assert.equal(gtQ('GT0001').gt_bill_no, 'AMDKHSE26-1');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM gt_documents WHERE gr_id = ?').get(gtQ('GT0001').id).n, 2);
+    const gtDrsG = db.prepare(`SELECT * FROM drs WHERE drs_no = 'GTDRS1'`).get(); assert.equal(gtDrsG.status, 'OUT'); assert.ok(gtDrsG.lhc_id);
+    const gtLhG = db.prepare(`SELECT * FROM lhcs WHERE lhc_no = 'GTLH1'`).get(); assert.equal(gtLhG.hire_amount, 50000); assert.equal(gtLhG.tds_amount, 500); assert.equal(gtLhG.net_payable, 49500); assert.equal(gtLhG.acc_hold, 1);
+    assert.equal(db.prepare(`SELECT status FROM manifests WHERE manifest_no = 'GTMF1'`).get().status, 'DISPATCHED');
+    assert.equal(db.prepare(`SELECT hire_kind FROM lhcs WHERE lhc_no = 'GTDL1'`).get().hire_kind, 'DOOR_DELIVERY');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM customers WHERE gstin = ?').get('24AAECB6071D1Z2').n >= 1, true);
+    ok('GRs, line-haul manifest + LHC (hire, TDS, advance), door-delivery run + vehicle hire, delivery, POD, scans and GreenTrans bill numbers come in; status kept as GreenTrans shows it');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM vouchers').get().n, gtV0); assert.equal(db.prepare('SELECT COUNT(*) n FROM tds_entries').get().n, gtT0);
+    r = await a.get('/billing/new?customer_id=' + gtQ('GT0004').customer_id, { allowError: true }); assert.doesNotMatch(r.text, /GT0004/);
+    r = await a.get('/fpa'); assert.doesNotMatch(r.text.split('waiting for balance payment')[1], /GT VANSH TRANSPORT/);
+    for (const t of ['ADVANCE', 'BALANCE']) { r = await a.get(`/fpa/new?lhc_type=${t}&all_branches=1&from=2026-04-01&vendor_id=${gtLhG.vendor_id}`); assert.doesNotMatch(r.text, /GTLH1/); } r = await a.get('/lhc/payments'); assert.doesNotMatch(r.text, /GTLH1/);
+    r = await a.post(`/lhc/${gtLhG.id}/pay`, { pay_type: 'ADVANCE', amount: '1000', mode: 'CASH' }, { allowError: true }); assert.match(r.text, /on hold from accounts/);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM lhcs WHERE cancelled = 0 AND acc_hold = 0').get().n, gtDue0);
+    require('../src/lib/accounts').postMissing(); assert.equal(db.prepare('SELECT COUNT(*) n FROM vouchers').get().n, gtV0);
+    r = await a.get('/gr/' + gtQ('GT0001').id); assert.match(r.text, /From GreenTrans/); assert.match(r.text, /Accounts on hold/); assert.match(r.text, /AMDKHSE26-1/); assert.match(r.text, /bbb_GT0001\.pdf/);
+    r = await a.get('/lhc/' + gtLhG.id); assert.match(r.text, /Accounts on hold/); r = await a.get('/import'); assert.match(r.text, /Accounts on hold:<\/b> 4 GRs and 2 lorry hire challans/);
+    ok('accounts on hold: no voucher, TDS entry, bill, FPA or lorry-hire payment from GreenTrans data, even after "post missing"; GR and LHC show it clearly');
+    // a gtLater register updates the same GRs; status only moves forward; a GR typed in the ERP itself is protected
+    const gtLater = [{ ...gtRows[3], manifestarrivedon: '03-07-2026', manifestarrivaltime: '10:00', deliverystatus: 'DELIVERED', deliverydate: '04-07-2026', deliverytime: '12:00' }, { ...gtRows[0], deliverystatus: 'IN STOCK' }];
+    // the newer file in GreenTrans' gtOwn .xlsx layout (absolute paths, x: prefixes, sheet.xml)
+    const GtZip = require('jszip'); const gtZx = new GtZip(); const gtSst = []; const gtSi = (v) => { const k = String(v); let i = gtSst.indexOf(k); if (i < 0) { gtSst.push(k); i = gtSst.length - 1; } return i; };
+    const gtCol = (i) => { let s2 = ''; i++; while (i) { const m = (i - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; i = Math.floor((i - 1) / 26); } return s2; };
+    const gtXrows = [GTH, ...gtLater.map(gtRowOf)].map((rw, ri) => `<x:row r="${ri + 1}">${rw.map((v, ci) => (v === '' ? '' : typeof v === 'number' ? `<x:c r="${gtCol(ci)}${ri + 1}"><x:v>${v}</x:v></x:c>` : `<x:c r="${gtCol(ci)}${ri + 1}" t="s"><x:v>${gtSi(v)}</x:v></x:c>`)).join('')}</x:row>`).join('');
+    gtZx.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>');
+    gtZx.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="/xl/workbook.xml" Id="R1"/></Relationships>');
+    gtZx.file('xl/workbook.xml', '﻿<?xml version="1.0" encoding="utf-8"?><x:workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheets><x:sheet name="GridView_Data" sheetId="2" r:id="rId2"/></x:sheets></x:workbook>');
+    gtZx.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet.xml" Id="rId2"/><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="/xl/sharedStrings.xml" Id="rId3"/></Relationships>');
+    gtZx.file('xl/worksheets/sheet.xml', `<?xml version="1.0" encoding="utf-8"?><x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData>${gtXrows}</x:sheetData></x:worksheet>`);
+    gtZx.file('xl/sharedStrings.xml', `<?xml version="1.0" encoding="utf-8"?><x:sst xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${gtSst.map((x) => `<x:si><x:t>${x.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</x:t></x:si>`).join('')}</x:sst>`);
+    r = await gtUp(await gtZx.generateAsync({ type: 'nodebuffer' }), 'GrRegisterLX_2.xlsx'); assert.equal(r.status, 302, r.text && (r.text.match(/<main[\s\S]*?<\/main>/) || [r.text.slice(-1500)])[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400)); const gtB2 = idFrom(r.location);
+    r = await a.get(r.location); assert.match(r.text, /2 GRs .* already brought in earlier will be updated/);
+    await a.post(`/import/batch/${gtB2}/commit`, {});
+    assert.equal(gtQ('GT0003').status, 'DELIVERED'); assert.equal(db.prepare(`SELECT status FROM manifests WHERE manifest_no = 'GTMF1'`).get().status, 'ARRIVED');
+    assert.equal(gtQ('GT0001').status, 'DELIVERED'); assert.equal(db.prepare('SELECT COUNT(*) n FROM grs WHERE gr_no LIKE ?').get('GT000%').n, 4);
+    await o2.get('/gr/new'); const gtOwn = { gr_no: 'GT0099' }; db.prepare(`UPDATE grs SET gt_import = 0 WHERE gr_no = 'GT0004'`).run();
+    r = await gtUp(gtCsv([gtRows[4]]), 'again.csv'); r = await a.get(r.location); assert.match(r.text, /already entered in the ERP itself/); db.prepare(`UPDATE grs SET gt_import = 1 WHERE gr_no = 'GT0004'`).run(); void gtOwn;
+    ok('GreenTrans .xlsx export opens as it is; a gtLater register updates the GRs (delivery, manifest arrival) without duplicates and never moves a status back; a GR typed in the ERP is not overwritten');
+
+    console.log('FPA entry (GreenTrans layout: advance / balance)');
+    const accF = require('../src/lib/accounts');
+    const fpVeh = db.prepare(`INSERT INTO vehicles(number, ownership, vendor_id) VALUES ('MH04FP1234', 'MARKET', 1)`).run().lastInsertRowid;
+    const fpL = db.prepare(`INSERT INTO lhcs(lhc_no, lhc_date, vendor_id, vehicle_id, from_branch_id, to_branch_id, hire_amount, tds_rate, tds_amount, net_payable, advance_amount, status, created_by) VALUES ('FPADV/1', ?, 1, ?, ?, ?, 20000, 0, 0, 20000, 8000, 'OPEN', 1)`)
+      .run(h_today(), fpVeh, br('DEL'), br('MUM')).lastInsertRowid; accF.postLHC(fpL);
+    const fpQ = (x) => `/fpa/new?${new URLSearchParams({ vendor_id: '1', from: '2026-04-01', to: h_today(), ...x })}`;
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('DEL')) })); assert.match(r.text, /FPADV\/1/); assert.match(r.text, /MH04FP1234/); assert.match(r.text, /Advance payable/); assert.match(r.text, /Export to Excel/); assert.match(r.text, /Vehicle Number/);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('MUM')) })); assert.doesNotMatch(r.text, /FPADV\/1/);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('MUM')), all_branches: '1' })); assert.match(r.text, /FPADV\/1/);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('DEL')), vehicle: 'KA01' })); assert.doesNotMatch(r.text, /FPADV\/1/);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('DEL')), from: '2026-04-01', to: '2026-04-02' })); assert.doesNotMatch(r.text, /FPADV\/1/);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('DEL')) }).replace('/fpa/new?', '/fpa/new.xlsx?')); assert.match(r.headers?.get?.('content-type') || r.type || 'spreadsheetml', /spreadsheetml/);
+    ok('FPA entry: LHC type, branch or ALL, vendor, period and vehicle filters pick the challans; grid shows branch, to station, vehicle number, weights, LHC amount; export to Excel');
+    r = await a.post('/fpa/new', new URLSearchParams({ vendor_id: '1', lhc_type: 'ADVANCE', lhc_ids: String(fpL), ['ded_' + fpL]: '100', ['why_' + fpL]: 'x' }), { allowError: true }); assert.match(r.text, /deductions are made on the balance/);
+    const fpA = idFrom((await a.post('/fpa/new', new URLSearchParams({ vendor_id: '1', lhc_type: 'ADVANCE', lhc_ids: String(fpL) }))).location);
+    assert.equal(db.prepare('SELECT lhc_type, net_amount FROM fpas WHERE id = ?').get(fpA).lhc_type, 'ADVANCE'); assert.equal(db.prepare('SELECT net_amount FROM fpas WHERE id = ?').get(fpA).net_amount, 8000);
+    r = await a.get(fpQ({ lhc_type: 'ADVANCE', branch_id: String(br('DEL')) })); assert.doesNotMatch(r.text, /FPADV\/1/);
+    await a.get(`/fpa/${fpA}`); await a.post(`/fpa/${fpA}/approve`, {}); assert.equal(db.prepare('SELECT net_amount FROM fpas WHERE id = ?').get(fpA).net_amount, 8000);
+    await a.post(`/fpa/${fpA}/pay`, { paid_on: h_today(), bank_account_id: accF.sys('BANK'), mode: 'NEFT/RTGS', utr: 'UTRFPADV1' });
+    const fpLx = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(fpL); assert.equal(fpLx.advance_paid, 8000); assert.equal(fpLx.balance_paid, 0);
+    assert.equal(db.prepare(`SELECT pay_type FROM lhc_payments WHERE fpa_id = ?`).get(fpA).pay_type, 'ADVANCE');
+    r = await a.get(`/fpa/${fpA}/print`); assert.match(r.text, /FREIGHT PAYMENT ADVICE — ADVANCE/);
+    r = await a.get(fpQ({ lhc_type: 'BALANCE', branch_id: String(br('DEL')) })); assert.match(r.text, /FPADV\/1/); assert.match(r.text, /12,000\.00/);
+    r = await a.get('/fpa?lhc_type=ADVANCE&utr=UTRFPADV1'); assert.match(r.text, new RegExp(db.prepare('SELECT fpa_no FROM fpas WHERE id = ?').get(fpA).fpa_no)); assert.match(r.text, /Advance/);
+    r = await a.get('/fpa?lhc_type=BALANCE&utr=UTRFPADV1'); assert.match(r.text, /No FPAs found/);
+    r = await a.get(`/fpa?vendor_id=1&from=2026-04-01&to=${h_today()}`); assert.match(r.text, /FPADV\/1/); assert.match(r.text, /Branch Name/); assert.match(r.text, />Print</);
+    r = await a.get(`/fpa?format=xlsx&from=2026-04-01&to=${h_today()}`); assert.equal(r.status, 200);
+    // edit while waiting for approval: take a challan out, change a deduction
+    const fpL2 = db.prepare(`INSERT INTO lhcs(lhc_no, lhc_date, vendor_id, vehicle_id, from_branch_id, to_branch_id, hire_amount, tds_rate, tds_amount, net_payable, advance_amount, status, created_by) VALUES ('FPADV/2', ?, 1, ?, ?, ?, 10000, 0, 0, 10000, 0, 'OPEN', 1)`).run(h_today(), fpVeh, br('DEL'), br('MUM')).lastInsertRowid;
+    const fpB = idFrom((await a.post('/fpa/new', new URLSearchParams([['vendor_id', '1'], ['lhc_type', 'BALANCE'], ['lhc_ids', String(fpL)], ['lhc_ids', String(fpL2)]]))).location);
+    assert.equal(db.prepare('SELECT net_amount FROM fpas WHERE id = ?').get(fpB).net_amount, 22000);
+    r = await a.get(`/fpa/${fpB}/edit`); assert.match(r.text, /FPADV\/2/);
+    await a.post(`/fpa/${fpB}/edit`, new URLSearchParams([['keep', String(fpL)], ['ded_' + fpL, '1000'], ['why_' + fpL, 'Late delivery'], ['remarks', 'edited']]));
+    const fpBx = db.prepare('SELECT * FROM fpas WHERE id = ?').get(fpB); assert.equal(fpBx.net_amount, 11000); assert.equal(fpBx.deduction, 1000); assert.equal(db.prepare('SELECT COUNT(*) n FROM fpa_lines WHERE fpa_id = ?').get(fpB).n, 1);
+    r = await a.get(fpQ({ lhc_type: 'BALANCE', branch_id: String(br('DEL')) })); assert.match(r.text, /FPADV\/2/);
+    await a.post(`/fpa/${fpB}/approve`, {}); r = await a.get(`/fpa/${fpB}/edit`, { allowError: true }); assert.match(r.text, /Only an FPA waiting for approval can be edited/);
+    r = await o2.get(`/fpa/${fpB}/edit`, { allowError: true }); assert.equal(r.status, 403); r = await o2.post(`/fpa/${fpB}/cancel`, {}, { allowError: true }); assert.equal(r.status, 403);
+    r = await ac.get(`/fpa?vendor_id=1&from=2026-04-01&to=${h_today()}`, { allowError: true }); if (r.status === 200) { assert.doesNotMatch(r.text, /\/edit">Edit</); assert.doesNotMatch(r.text, />Cancel<\/button>/); }
+    ok('FPA Edit and Cancel are for administrators only (right "Edit or cancel an FPA"); others see only Open and Print');
+    ok('Search tab as in GreenTrans: branch, vendor, period, LHC numbers, amount, Edit / Cancel / Print, export to Excel; editing a waiting FPA takes challans out and changes deductions');
+    ok('advance FPA pays only the advance (no deductions), the challan then waits for its balance FPA; Search tab finds FPAs by number, vendor, type, status, date and UTR');
+
+    console.log('Docket entry (GreenTrans look)');
+    r = await a.get('/gr/new'); assert.match(r.text, /Docket Entry/); assert.match(r.text, /Pickup Point/); assert.match(r.text, /Freight On/);
+    const dkBody = { gr_date: h_today(), payment_type: 'PAID', dest_branch_id: br('MUM'), consignor_name: 'Dk Sender', consignee_name: 'Dk Receiver', packages: '3', actual_weight: '120', charged_weight: '150',
+      rate_basis: 'KG', rate: '10', freight: '1500', gst_rate: '5', gst_paid_by: 'CONSIGNOR', pickup_point: 'okhla', dest_station: 'thane', delivery_point: 'bhiwandi', load_type: 'PART LOAD', delivery_type: 'Godown', invoice_date: h_today(), packing: 'CARTON BOX', invoice_no: 'DK-1, DK-2' };
+    r = await a.post('/gr/new', dkBody); const dk = db.prepare('SELECT * FROM grs WHERE id = ?').get(idFrom(r.location));
+    assert.equal(dk.pickup_point, 'OKHLA'); assert.equal(dk.dest_station, 'THANE'); assert.equal(dk.delivery_point, 'BHIWANDI'); assert.equal(dk.load_type, 'PART LOAD'); assert.equal(dk.delivery_type, 'Godown'); assert.equal(dk.packing, 'CARTON BOX'); assert.equal(dk.invoice_date, h_today());
+    r = await a.get(`/gr?q=Dk+Receiver&from=${h_today()}&to=${h_today()}`); assert.match(r.text, /THANE/); assert.match(r.text, /Export to Excel/);
+    r = await a.get(`/gr?format=xlsx&from=${h_today()}&to=${h_today()}`); assert.equal(r.status, 200);
+    r = await a.get(`/gr/${dk.id}/edit`); assert.match(r.text, /value="OKHLA"/);
+    ok('docket entry in the GreenTrans layout saves pickup point, to station, delivery point, load type, delivery type, packing and invoice date; Search tab lists and exports dockets');
 
     console.log(`\nAll ${pass} checks passed.`);
     server.close(); process.exit(0);

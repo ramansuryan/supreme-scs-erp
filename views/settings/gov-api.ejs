@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Government portals (API)</h1><a class="btn btn-sm btn-outline-secondary" href="/settings/gov-api/log"><i class="bi bi-journal-text"></i> Portal call log</a></div>
+<div class="alert alert-info small">E-invoices (IRN) and e-way bill Part B are sent from this ERP straight to the government portals. You need API credentials: <b>direct</b> from NIC if eligible, or from your <b>GSP</b> (GST Suvidha Provider), who gives you the API address, client id / secret and any extra headers. Start with <b>Simulator</b> to practise, then <b>Sandbox</b> with the sandbox credentials, then <b>Production</b>. Every call is kept in the portal call log.
+<% if (keyWarning) { %><div class="text-danger mt-1"><b>Set GOV_API_KEY (or SESSION_SECRET) in the .env file before saving real passwords</b> — they are stored encrypted with that key.</div><% } %></div>
+<% if (testIrns) { %><div class="alert alert-warning small d-flex justify-content-between align-items-center"><span><b><%= testIrns %> bill<%= testIrns === 1 ? '' : 's' %> / note<%= testIrns === 1 ? '' : 's' %> carry a test IRN</b> from the simulator or sandbox. These are not valid; clear them before going live and generate them again in production.</span>
+<form method="post" action="/settings/gov-api/clear-test-irns" data-confirm="Remove all simulator / sandbox IRNs from bills and notes?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-dark">Clear test IRNs</button></form></div><% } %>
+<div class="row g-3">
+<% ['EINV', 'EWB'].forEach(k => { const c = cfg[k]; %>
+<div class="col-xl-6" id="<%= k %>"><div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center"><b><%= KIND[k] %> API</b>
+<span class="badge <%= c.mode === 'PRODUCTION' ? 'text-bg-success' : c.mode === 'OFF' ? 'text-bg-secondary' : 'text-bg-warning' %>"><%= MODE[c.mode] %></span></div>
+<div class="card-body small">
+<form method="post" action="/settings/gov-api/<%= k %>?_csrf=<%= csrf %>" enctype="multipart/form-data" class="row g-2">
+<div class="col-md-6"><label class="form-label req">Mode</label><select class="form-select form-select-sm" name="mode"><% Object.entries(MODE).forEach(([v, l]) => { %><option value="<%= v %>" <%= c.mode === v ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-6"><label class="form-label">API address (base URL)</label><input class="form-control form-control-sm" name="base_url" value="<%= c.base_url || '' %>" placeholder="https://…"></div>
+<div class="col-md-6"><label class="form-label">Login path</label><input class="form-control form-control-sm" name="auth_path" value="<%= c.auth_path || '' %>"></div>
+<div class="col-md-6"><label class="form-label"><%= k === 'EINV' ? 'Core API path' : 'E-way bill API path' %></label><input class="form-control form-control-sm" name="api_path" value="<%= c.api_path || '' %>"></div>
+<div class="col-md-6"><label class="form-label">Client id</label><input class="form-control form-control-sm" name="client_id" value="<%= c.client_id || '' %>" autocomplete="off"></div>
+<div class="col-md-6"><label class="form-label">Client secret</label><input type="password" class="form-control form-control-sm" name="client_secret" placeholder="<%= c.has_secret ? 'saved — leave blank to keep' : '' %>" autocomplete="new-password"></div>
+<div class="col-md-6"><label class="form-label">Portal public key (publickey.pem)</label><input type="file" class="form-control form-control-sm" name="public_key_file" accept=".pem,.cer,.crt,.txt"><div class="text-muted"><%= c.public_key ? 'A key is saved.' : 'Not uploaded yet.' %></div></div>
+<div class="col-md-6"><label class="form-label">Extra headers (GSP)</label><input class="form-control form-control-sm font-monospace" name="extra_headers" value="<%= c.extra_headers || '' %>" placeholder='{"x-asp-id":"…"}'></div>
+<div class="col-12 text-muted">Sandbox defaults: <code><%= DEFAULTS[k].SANDBOX.base_url %><%= DEFAULTS[k].SANDBOX.auth_path %></code>. For production, use the address and paths given with your production credentials (NIC or GSP).</div>
+<div class="col-12"><button class="btn btn-sm btn-primary">Save <%= KIND[k] %> settings</button></div></form>
+<hr>
+<div class="fw-semibold mb-1">API users — one per GSTIN</div>
+<table class="table table-sm align-middle mb-2"><thead><tr><th>GSTIN</th><th>Branches</th><th>API user</th><th></th></tr></thead><tbody>
+<% regs.forEach(r => { const u = users[k].find(x => x.gstin === r.gstin); %><tr><td class="font-monospace"><%= r.gstin %></td><td><%= r.branchNames.join(', ') %></td><td><%= u ? u.username : '—' %></td>
+<td class="text-end"><% if (u) { %><form method="post" action="/settings/gov-api/<%= k %>/test" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gstin" value="<%= r.gstin %>"><button class="btn btn-sm btn-outline-success py-0" <%= c.mode === 'OFF' ? 'disabled' : '' %>>Test</button></form>
+<form method="post" action="/settings/gov-api/<%= k %>/user" class="d-inline" data-confirm="Remove the API user for <%= r.gstin %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="gstin" value="<%= r.gstin %>"><button class="btn btn-sm btn-link text-danger py-0" name="remove" value="1">Remove</button></form><% } %></td></tr><% }) %>
+<% if (!regs.length) { %><tr><td colspan="4" class="text-muted">Set the GSTIN on the company or branches first.</td></tr><% } %></tbody></table>
+<form method="post" action="/settings/gov-api/<%= k %>/user" class="row g-1"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-md-4"><select class="form-select form-select-sm" name="gstin" required><option value="">GSTIN…</option><% regs.forEach(r => { %><option><%= r.gstin %></option><% }) %></select></div>
+<div class="col-md-3"><input class="form-control form-control-sm" name="username" placeholder="API user name" autocomplete="off" required></div>
+<div class="col-md-3"><input type="password" class="form-control form-control-sm" name="password" placeholder="API password" autocomplete="new-password"></div>
+<div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Save user</button></div></form>
+<div class="text-muted mt-1">The API user is created on the <%= k === 'EINV' ? 'e-invoice portal (API Registration)' : 'e-way bill portal (Registration → for API / GSP)' %> for each GSTIN. Passwords are stored encrypted.</div>
+</div></div></div>
+<% }) %>
+</div>
+<div class="card mt-3"><div class="card-header d-flex justify-content-between"><span>Latest portal calls</span><a href="/settings/gov-api/log" class="small">All</a></div>
+<%- include('_gov-log-rows', { rows: log }) %></div>
+<%- include('../partials/footer') %>

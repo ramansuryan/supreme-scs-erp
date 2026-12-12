@@ -28,7 +28,7 @@ router.get('/', (req, res) => {
 router.get('/new', requirePerm('ops'), (req, res) => {
   res.render('drs/new', { title: 'New DRS', pending: stockAtBranch(req.session.branchId), today: h.today() });
 });
-router.post('/new', requirePerm('ops'), (req, res) => {
+router.post('/new', requirePerm('ops'), async (req, res) => {
   const br = req.session.branchId;
   const ids = [].concat(req.body.gr_ids || []).map(Number).filter(Boolean);
   if (!ids.length) throw userError('Select at least one GR.');
@@ -47,10 +47,11 @@ router.post('/new', requirePerm('ops'), (req, res) => {
     return r.lastInsertRowid;
   })();
   req.flash('success', 'Delivery run sheet created.');
+  await require('./manifest').partB(req, 'DRS', id);
   res.redirect('/drs/' + id);
 });
 
-router.get('/:id', (req, res) => res.render('drs/view', { title: 'DRS', d: load(req.params.id) }));
+router.get('/:id', (req, res) => res.render('drs/view', { title: 'DRS', d: load(req.params.id), ewbRows: h.can(req.session.user, 'ewaybill') ? require('../lib/ewb-api').movements({ movement: 'DRS', movementId: Number(req.params.id), status: 'ALL' }) : [] }));
 router.get('/:id/print', (req, res) => res.render('drs/print', { title: 'DRS', d: load(req.params.id) }));
 
 router.post('/:id/close', requirePerm('ops'), (req, res) => {

@@ -1,27 +1,18 @@
 <%- include('../partials/header') %>
-<% const details = JSON.parse(m.metadata_json || '{}'); %>
 <div class="page-head"><h1>Manifest <%= m.manifest_no %> <%- include('../partials/status', { s: m.status }) %></h1>
 <div class="d-flex gap-2">
   <a class="btn btn-sm btn-outline-secondary" href="/manifest/<%= m.id %>/print" target="_blank"><i class="bi bi-printer"></i> Print</a>
   <% if (can('lhc') && !m.lhc_id && !m.cancelled) { %><a class="btn btn-sm btn-outline-primary" href="/lhc/new?manifest_id=<%= m.id %>">Make lorry hire challan</a><% } %>
   <% if (m.lhc_id) { %><a class="btn btn-sm btn-outline-primary" href="/lhc/<%= m.lhc_id %>">View LHC</a><% } %>
   <% if (can('ops') && m.status === 'DISPATCHED' && !m.cancelled) { %>
-    <a class="btn btn-sm btn-success" href="/manifest/<%= m.id %>/arrive">Arrived</a>
+    <% if (workingBranch.id === m.to_branch_id) { %><a class="btn btn-sm btn-success" href="/manifest/<%= m.id %>/arrive">Receive vehicle</a><% } %>
     <% if (!m.lhc_id && can('manifest_cancel')) { %><form method="post" action="/manifest/<%= m.id %>/cancel" data-confirm="Cancel this manifest and return its GRs to stock?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Cancel</button></form><% } %>
   <% } %>
 </div></div>
 <div class="card mb-3"><div class="card-body row g-3 small">
-  <div class="col-md-3"><div class="text-muted">Date &amp; time</div><b><%= h.fmtDate(m.manifest_date) %> <%= details.manifest_time || '' %></b></div>
+  <div class="col-md-3"><div class="text-muted">Date</div><b><%= h.fmtDate(m.manifest_date) %></b></div>
   <div class="col-md-3"><div class="text-muted">Route</div><b><%= m.from_name %> → <%= m.to_name %></b></div>
   <div class="col-md-3"><div class="text-muted">Vehicle / driver</div><b><%= m.vehicle_no || '—' %></b> · <%= m.driver_name || '' %> <%= m.driver_phone || '' %></div>
-  <div class="col-md-3"><div class="text-muted">Manifest / vehicle type</div><%= details.manifest_type || '' %> · <%= details.vehicle_type || m.vehicle_ownership || '' %></div>
-  <div class="col-md-3"><div class="text-muted">Vendor / loaded by</div><%= m.vendor_name || '—' %> · <%= details.loaded_by || '—' %></div>
-  <div class="col-md-3"><div class="text-muted">Delivery location</div><%= details.delivery_location || '—' %></div>
-  <div class="col-md-3"><div class="text-muted">Loading / delivery point</div><%= details.loading_point || '—' %> → <%= details.delivery_point || '—' %></div>
-  <div class="col-md-3"><div class="text-muted">Estimated arrival</div><%= details.estimated_arrival_date ? `${h.fmtDate(details.estimated_arrival_date)} ${details.estimated_arrival_time || ''}` : '—' %></div>
-  <div class="col-md-3"><div class="text-muted">Trip / consolidated E-way bill</div><%= details.trip_id || '—' %> · <%= details.consolidated_ewaybill_no || '—' %></div>
-  <% if (details.direct_delivery) { %><div class="col-md-3"><b>Direct Delivery To Customer</b></div><% } %>
-  <% if (details.remarks) { %><div class="col-12"><div class="text-muted">Remarks</div><%= details.remarks %></div><% } %>
   <div class="col-md-3"><div class="text-muted">Despatched / arrived</div><%= m.dispatched_at || '' %> / <%= m.arrived_at || '—' %></div>
   <% if (m.arrival_remarks) { %><div class="col-12"><div class="text-muted">Arrival remarks</div><%= m.arrival_remarks %></div><% } %>
 </div></div>
@@ -31,4 +22,11 @@
 <td><%= m.status === 'ARRIVED' ? (g.received ? 'Yes' : 'NOT RECEIVED') : '' %></td><td class="text-danger"><%= g.short_excess || '' %></td></tr><% }) %>
 <tr class="fw-bold"><td colspan="4">Total <%= m.gr_count %> GRs</td><td class="num"><%= m.pkgs %></td><td class="num"><%= m.weight %></td><td colspan="2"></td></tr>
 </tbody></table></div></div>
+<% if (trips) { const live = trips.find(t => ['TRACKING', 'CONSENT_PENDING'].includes(t.status)); %>
+<div class="card mt-3"><div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-broadcast"></i> Vehicle tracking (SIM)</span>
+<% if (!live && m.status === 'DISPATCHED' && !m.cancelled) { %><a class="btn btn-sm btn-success" href="/tracking?manifest_id=<%= m.id %>">Track this vehicle</a><% } %></div>
+<div class="card-body small"><% if (live) { %><a href="/tracking/<%= live.id %>"><b><%= live.status === 'TRACKING' ? 'Tracking' : 'Waiting for driver consent' %></b></a> — <%= live.mobile %>
+<%= live.last_at ? ` · last seen ${live.last_place || ''} at ${live.last_at}` : '' %><%= live.kmLeft != null ? ` · about ${live.kmLeft} km left` : '' %><% if (live.alerts.length) { %> <span class="text-danger">· <%= live.alerts.join('; ') %></span><% } %>
+<% } else if (trips.length) { %>Last trip <a href="/tracking/<%= trips[0].id %>">stopped <%= trips[0].stopped_at || '' %></a>.<% } else { %><span class="text-muted">Not tracked.</span><% } %></div></div><% } %>
+<%- include('../partials/ewb-movement', { mv: 'MANIFEST', mid: m.id }) %>
 <%- include('../partials/footer') %>

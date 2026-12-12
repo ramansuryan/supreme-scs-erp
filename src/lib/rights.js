@@ -7,11 +7,14 @@ const RIGHTS = [
     ['ops', 'Booking, manifest, arrival, delivery run sheet, POD', 'New Booking, GR List, Manifest, Arrival, Delivery, POD Entry'],
     ['gr_edit', 'Edit or cancel a GR', 'GR → Edit / Cancel'],
     ['manifest_cancel', 'Cancel a manifest', 'Manifest → Cancel'],
+    ['ewaybill', 'Update e-way bill Part B (vehicle) on the government portal, check e-way bill validity', 'E-way bill Part B'],
+    ['tracking', 'SIM-based vehicle tracking: start / stop tracking a driver\'s mobile, see live locations', 'Vehicle tracking'],
   ]],
   ['Lorry hire', [
     ['lhc', 'Create lorry hire challans, prepare FPA', 'Lorry Hire Challans, FPA → Prepare'],
     ['lhc_adjust', 'Change detention / deductions on a challan', 'LHC → Adjust'],
     ['lhc_pay', 'Pay lorry hire (ATH/BTH), approve and pay FPA', 'Pending Payments, FPA → Approve / Pay'],
+    ['fpa_change', 'Edit or cancel a Freight Payment Advice (FPA) (give to administrators only)', 'FPA → Edit / Cancel'],
   ]],
   ['Billing & receipts', [
     ['billing', 'Generate and view bills', 'Generate Bill, Bills, Outstanding'],
@@ -62,15 +65,22 @@ db.exec(`CREATE TABLE IF NOT EXISTS roles (
 )`);
 const SEED = [
   ['ADMIN', 'Administrator', 1, 1, []],
-  ['MANAGER', 'Manager', 0, 1, ['ops', 'gr_edit', 'manifest_cancel', 'lhc', 'lhc_adjust', 'lhc_pay', 'billing', 'bill_cancel', 'receipts', 'mr_cancel', 'credit_notes', 'cn_approve', 'einvoice',
+  ['MANAGER', 'Manager', 0, 1, ['ops', 'gr_edit', 'manifest_cancel', 'ewaybill', 'tracking', 'lhc', 'lhc_adjust', 'lhc_pay', 'billing', 'bill_cancel', 'receipts', 'mr_cancel', 'credit_notes', 'cn_approve', 'einvoice',
     'credit_hold', 'credit_override', 'accounts', 'voucher_cancel', 'expenses', 'expense_approve', 'gst', 'tds', 'masters', 'tariff', 'reports']],
-  ['OPERATIONS', 'Operations', 0, 0, ['ops', 'gr_edit', 'manifest_cancel', 'lhc', 'lhc_adjust', 'masters_ops', 'reports', 'expenses']],
+  ['OPERATIONS', 'Operations', 0, 0, ['ops', 'gr_edit', 'manifest_cancel', 'ewaybill', 'tracking', 'lhc', 'lhc_adjust', 'masters_ops', 'reports', 'expenses']],
   ['ACCOUNTS', 'Accounts', 0, 1, ['billing', 'bill_cancel', 'receipts', 'mr_cancel', 'credit_notes', 'cn_approve', 'einvoice', 'credit_hold', 'lhc_pay', 'lhc_adjust', 'masters_acc', 'tariff',
     'reports', 'accounts', 'voucher_cancel', 'expenses', 'expense_approve', 'gst', 'tds']],
   ['VIEWER', 'View only', 0, 1, ['reports']],
 ];
 const ins = db.prepare('INSERT OR IGNORE INTO roles(code, label, all_access, all_branches, perms, system) VALUES (?,?,?,?,?,1)');
 SEED.forEach(([c, l, a, b, p]) => ins.run(c, l, a, b, JSON.stringify(p)));
+// One-time: give a newly added right to roles that already do the related work
+db.exec('CREATE TABLE IF NOT EXISTS rights_migrations (name TEXT PRIMARY KEY, at TEXT DEFAULT (datetime(\'now\',\'localtime\')))');
+[['ewaybill-to-ops', 'ewaybill', 'ops'], ['tracking-to-ops', 'tracking', 'ops']].forEach(([name, right, ifHas]) => {
+  if (db.prepare('SELECT 1 FROM rights_migrations WHERE name = ?').get(name)) return;
+  db.prepare('SELECT code, perms FROM roles WHERE all_access = 0').all().forEach((r) => { const p = JSON.parse(r.perms || '[]'); if (p.includes(ifHas) && !p.includes(right)) db.prepare('UPDATE roles SET perms = ? WHERE code = ?').run(JSON.stringify([...p, right]), r.code); });
+  db.prepare('INSERT INTO rights_migrations(name) VALUES (?)').run(name);
+});
 
 let cache = null;
 function roles() {

@@ -29,32 +29,15 @@ function owner(req, entity, id) {
     return { title: `Agreement — ${a.wname}`, sub: `${a.party_name}${a.agreement_no ? ' · ' + a.agreement_no : ''} · ${h.fmtDate(a.start_date)} to ${h.fmtDate(a.end_date)}`, back: '/warehouse/agreement/' + a.id,
       canAdd: true, canRemove: true };
   }
-  if (entity === 'arrival_claim') {
-    const c = db.prepare(`SELECT c.id, c.manifest_id, m.manifest_no, m.to_branch_id, m.cancelled
-      FROM manifest_damage_claims c JOIN manifests m ON m.id = c.manifest_id WHERE c.id = ?`).get(id);
-    if (!c) throw userError('Arrival damage claim not found', 404);
-    if (!h.can(u, 'ops')) throw userError('Your role does not have access to these documents.', 403);
-    if (!h.allBranches(u) && c.to_branch_id !== req.session.branchId) throw userError('This arrival claim belongs to another branch.', 403);
-    return { title: `Damage claim — ${c.manifest_no}`, sub: 'Arrival damage claim documents', back: `/arrival/inscan-long-route?tab=arrived`,
-      canAdd: !c.cancelled, canRemove: h.can(u, 'manifest_cancel') };
-  }
-  if (entity === 'pod') {
-    const g = db.prepare('SELECT * FROM grs WHERE id = ?').get(id);
-    if (!g) throw userError('POD not found', 404);
-    if (!h.can(u, 'ops')) throw userError('Your role does not have access to POD documents.', 403);
-    if (!h.allBranches(u) && g.dest_branch_id !== req.session.branchId && g.origin_branch_id !== req.session.branchId)
-      throw userError('This POD belongs to another branch.', 403);
-    return { title: `POD — ${g.gr_no}`, sub: 'POD supporting documents', back: `/pod?tab=entry&id=${g.id}`,
-      canAdd: true, canRemove: h.can(u, 'ops') };
-  }
   throw userError('Not found', 404);
 }
-const entityOf = (e) => { if (!['expense', 'voucher', 'agreement', 'arrival_claim', 'pod'].includes(e)) throw userError('Not found', 404); return e; };
+const entityOf = (e) => { if (!['expense', 'voucher', 'agreement'].includes(e)) throw userError('Not found', 404); return e; };
 
 router.get('/file/:fid', (req, res) => {
   const a = att.get(req.params.fid);
   if (!a || a.removed) throw userError('Document not found', 404);
   owner(req, a.entity, a.entity_id);
+  res.locals._screen = `Document (${a.entity})`;
   if (a.entity === 'agreement') h.audit(req, 'VIEW_DOC', 'warehouse_agreements', a.entity_id, { file: a.original_name });
   if (!fs.existsSync(att.filePath(a))) throw userError('The file is missing from the server. Restore the data/uploads folder from a backup.', 404);
   res.setHeader('Content-Type', a.mime || 'application/octet-stream');

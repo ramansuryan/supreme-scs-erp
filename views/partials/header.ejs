@@ -6,29 +6,26 @@
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %><%= company ? company.name : 'ERP' %></title>
   <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/css/app.css?v=goods-arrival-1">
+  <link rel="stylesheet" href="/static/css/app.css">
   <link rel="icon" href="data:,">
 </head>
-<body class="<%= path === '/gr' || path === '/gr/new' || path === '/gr/manual' || /^\/gr\/\d+\/edit$/.test(path) ? 'gr-legacy-page' : path === '/manifest' || path === '/manifest/new' ? 'manifest-legacy-page' : path === '/lhc' || path === '/lhc/new' || path === '/lhc/pending' ? 'lhc-legacy-page' : path === '/arrival/inscan-long-route' || path === '/arrival/vehicle-arrival' || path === '/arrival/goods' ? 'arrival-legacy-page' : '' %>">
+<body>
 <%
   const menu = [
     { label: 'Dashboard', icon: 'speedometer2', href: '/' },
-    { section: 'Operations', perm: 'ops', items: [
-      { label: 'New Booking (GR)', icon: 'plus-square', href: '/gr/new' },
-      { label: 'GR List / Enquiry', icon: 'card-list', href: '/gr' },
-      { label: 'Delivery Run Sheet', icon: 'signpost-split', href: '/drs' },
-      { label: 'POD Entry', icon: 'clipboard-check', href: '/pod' },
-    ]},
-    { section: '02. DESPATCH', perm: ['ops', 'lhc', 'lhc_pay', 'reports'], items: [
-      { label: 'MANIFEST', icon: 'truck', href: '/manifest', perm: ['ops', 'lhc', 'reports'] },
-      { label: 'THC - TRUCK HIRE CONTRACT', icon: 'receipt', href: '/lhc', perm: ['lhc', 'lhc_pay', 'reports'] },
-    ]},
-    { section: '03. ARRIVAL', arrival: true, perm: 'ops', items: [
-      { label: '1. INSCAN LONG ROUTE', icon: 'upc-scan', href: '/arrival/inscan-long-route' },
-      { label: '1. VEHICLE ARRIVAL', icon: 'truck', href: '/arrival/vehicle-arrival' },
-      { label: '2. GOODS ARRIVAL', icon: 'box-arrow-in-down', href: '/arrival/goods' },
+    { section: 'Operations', perm: ['ops', 'ewaybill', 'tracking'], items: [
+      { label: 'New Booking (GR)', icon: 'plus-square', href: '/gr/new', perm: 'ops' },
+      { label: 'GR List / Enquiry', icon: 'card-list', href: '/gr', perm: 'ops' },
+      { label: 'Manifest (Despatch)', icon: 'truck', href: '/manifest', perm: 'ops' },
+      { label: 'Arrival', icon: 'box-arrow-in-down', href: '/manifest/incoming', perm: 'ops' },
+      { label: 'Delivery Run Sheet', icon: 'signpost-split', href: '/drs', perm: 'ops' },
+      { label: 'POD Entry', icon: 'clipboard-check', href: '/pod', perm: 'ops' },
+      { label: 'E-way bill Part B', icon: 'truck-front', href: '/ewaybill', perm: 'ewaybill' },
+      { label: 'E-way bills expiring', icon: 'clock-history', href: '/ewaybill/expiring', perm: 'ewaybill' },
+      { label: 'Vehicle tracking', icon: 'broadcast', href: '/tracking', perm: 'tracking' },
     ]},
     { section: 'Lorry Hire', perm: ['lhc', 'lhc_pay'], items: [
+      { label: 'Lorry Hire Challans', icon: 'receipt', href: '/lhc' },
       { label: 'Pending Payments', icon: 'cash-coin', href: '/lhc/payments' },
       { label: 'Freight Payment Advice (FPA)', icon: 'cash-stack', href: '/fpa' },
     ]},
@@ -86,10 +83,16 @@
     ]},
     { section: 'Admin', perm: ['users', 'import'], items: [
       { label: 'Users', icon: 'people-fill', href: '/users', perm: 'users' },
+      { label: 'Devices & login security', icon: 'pc-display', href: '/users/security', perm: 'users' },
+      { label: 'OTP at login', icon: 'shield-lock', href: '/users/otp', perm: 'users' },
       { label: 'Roles & rights', icon: 'shield-lock', href: '/users/roles', perm: 'users' },
       { label: 'Import data', icon: 'upload', href: '/import', perm: 'import' },
       { label: 'Audit trail', icon: 'shield-check', href: '/audit', perm: 'audit' },
+
+      { label: 'Screen & report access', icon: 'eye', href: '/audit/views', perm: 'audit' },
       { label: 'Company Settings', icon: 'gear', href: '/settings', perm: 'users' },
+      { label: 'Government portals (API)', icon: 'plug', href: '/settings/gov-api', perm: 'users' },
+      { label: 'Vehicle tracking settings', icon: 'broadcast-pin', href: '/settings/tracking', perm: 'users' },
     ]},
   ];
   const allowed = (p) => !p || (Array.isArray(p) ? p.some(can) : can(p));
@@ -103,21 +106,10 @@
   <nav class="sidebar no-print" id="sidebar">
     <div class="brand"><i class="bi bi-truck"></i> <span><%= company.name %></span></div>
     <% menu.forEach(m => { if (m.section) { if (!allowed(m.perm)) return; %>
-      <% if (m.arrival) { %>
-        <details class="arrival-menu" open>
-          <summary class="arrival-menu-summary"><i class="bi bi-box-arrow-in-down"></i><span><%= m.section %></span><i class="bi bi-chevron-down arrival-menu-chevron"></i></summary>
-          <div class="arrival-menu-items">
-            <% m.items.forEach(i => { if (!allowed(i.perm)) return; %>
-              <a class="menu-link arrival-menu-link <%= active(i.href) ? 'active' : '' %>" href="<%= i.href %>"><i class="bi bi-<%= i.icon %>"></i> <%= i.label %></a>
-            <% }) %>
-          </div>
-        </details>
-      <% } else { %>
-        <div class="menu-section"><%= m.section %></div>
-        <% m.items.forEach(i => { if (!allowed(i.perm)) return; %>
-          <a class="menu-link <%= active(i.href) ? 'active' : '' %>" href="<%= i.href %>"><i class="bi bi-<%= i.icon %>"></i> <%= i.label %></a>
-        <% }) %>
-      <% } %>
+      <div class="menu-section"><%= m.section %></div>
+      <% m.items.forEach(i => { if (!allowed(i.perm)) return; %>
+        <a class="menu-link <%= active(i.href) ? 'active' : '' %>" href="<%= i.href %>"><i class="bi bi-<%= i.icon %>"></i> <%= i.label %></a>
+      <% }) %>
     <% } else { %>
       <a class="menu-link <%= active(m.href) ? 'active' : '' %>" href="<%= m.href %>"><i class="bi bi-<%= m.icon %>"></i> <%= m.label %></a>
     <% } }) %>
@@ -158,6 +150,6 @@
         <div class="alert <%= ex ? 'alert-danger' : 'alert-warning' %> py-2 small d-flex justify-content-between align-items-center no-print"><span><i class="bi bi-calendar-x"></i> <b><%= agreementAlerts.length %> warehouse agreement<%= agreementAlerts.length > 1 ? 's' : '' %></b> <%= ex ? `(${ex} already expired)` : '' %> due for renewal: <%= agreementAlerts.slice(0, 3).map(a => `${a.warehouse_name} — ${a.party_name} (${a.state === 'EXPIRED' ? 'expired ' : 'expires '}${h.fmtDate(a.end_date)})`).join('; ') %><%= agreementAlerts.length > 3 ? ' …' : '' %></span>
         <a class="btn btn-sm btn-outline-dark" href="/warehouse/agreements">Review</a></div>
       <% } %>
-      <% if (flash) { %>
-        <div class="alert alert-<%= flash.type === 'error' ? 'danger' : flash.type %> alert-dismissible fade show no-print"><%= flash.msg %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-      <% } %>
+      <% if (flash) { [].concat(flash).forEach(f => { %>
+        <div class="alert alert-<%= f.type === 'error' ? 'danger' : f.type %> alert-dismissible fade show no-print"><%= f.msg %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+      <% }) } %>

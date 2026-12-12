@@ -1,0 +1,61 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>OTP at login</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/users/security">Devices &amp; login security</a><a class="btn btn-sm btn-outline-secondary" href="/users">Users</a></div></div>
+<% if (missing.length) { %><div class="alert alert-warning small"><b><%= missing.length %> user<%= missing.length > 1 ? 's' : '' %> cannot receive a code</b> (no 10-digit mobile or email on file, or that channel is off): <%= missing.map(u => u.name).join(', ') %>. Add one under Users, or they cannot log in.</div><% } %>
+<% if (c.test_mode) { %><div class="alert alert-danger small"><b>Practice mode is on.</b> No SMS or email is sent — the code is shown on the login screen. Use this only to try the feature; anyone with the password can log in. Switch it off once SMS or email is set up.</div><% } %>
+<form method="post" action="/users/otp"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="row g-3">
+<div class="col-xl-4"><div class="card h-100"><div class="card-header">Rules</div><div class="card-body small row g-2">
+  <div class="col-12"><label class="form-label">Ask for a code at every login</label><select class="form-select form-select-sm" name="required"><option value="OFF" <%= c.required === 'OFF' ? 'selected' : '' %>>Off (only users set to "Always")</option><option value="ON" <%= c.required === 'ON' ? 'selected' : '' %>>On, for everyone (except users set to "Never")</option></select></div>
+  <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="sms_enabled" value="1" id="se" <%= c.sms_enabled ? 'checked' : '' %>><label class="form-check-label" for="se">Send by SMS</label></div></div>
+  <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="email_enabled" value="1" id="ee" <%= c.email_enabled ? 'checked' : '' %>><label class="form-check-label" for="ee">Send by email</label></div></div>
+  <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="test_mode" value="1" id="tm" <%= c.test_mode ? 'checked' : '' %>><label class="form-check-label" for="tm">Practice mode (show the code on screen, send nothing)</label></div></div>
+  <div class="col-6"><label class="form-label">Digits</label><input class="form-control form-control-sm" type="number" name="length" min="4" max="8" value="<%= c.length %>"></div>
+  <div class="col-6"><label class="form-label">Valid for (minutes)</label><input class="form-control form-control-sm" type="number" name="valid_minutes" min="1" max="30" value="<%= c.valid_minutes %>"></div>
+  <div class="col-4"><label class="form-label">Wrong tries</label><input class="form-control form-control-sm" type="number" name="max_tries" min="3" max="10" value="<%= c.max_tries %>"></div>
+  <div class="col-4"><label class="form-label">Resend after (s)</label><input class="form-control form-control-sm" type="number" name="resend_seconds" min="15" max="300" value="<%= c.resend_seconds %>"></div>
+  <div class="col-4"><label class="form-label">Codes / 15 min</label><input class="form-control form-control-sm" type="number" name="max_sends" min="2" max="20" value="<%= c.max_sends %>"></div>
+  <div class="col-12 text-muted">A user can choose SMS or email on the code screen if both are on file. Too many wrong codes count as a wrong password towards the lock-out. Per-user exceptions are set on each user.</div>
+</div></div></div>
+<div class="col-xl-4"><div class="card h-100"><div class="card-header">SMS gateway</div><div class="card-body small row g-2">
+  <div class="col-12"><label class="form-label">Provider</label><select class="form-select form-select-sm" name="sms_preset">
+    <option value="MSG91" <%= c.sms_provider === 'MSG91' ? 'selected' : '' %>>MSG91 (OTP API)</option><option value="TEXTLOCAL" <%= c.sms_provider === 'TEXTLOCAL' ? 'selected' : '' %>>Textlocal</option><option value="CUSTOM" <%= c.sms_provider === 'CUSTOM' ? 'selected' : '' %>>Other gateway (custom)</option></select></div>
+  <div class="col-12"><label class="form-label">API key / auth key <%= c.has_key ? '(saved — leave blank to keep)' : '' %></label><input class="form-control form-control-sm" type="password" name="sms_key" autocomplete="off"></div>
+  <div class="col-6"><label class="form-label">DLT template ID (MSG91)</label><input class="form-control form-control-sm" name="sms_template" value="<%= c.sms_template || '' %>"></div>
+  <div class="col-6"><label class="form-label">Sender ID (6 letters)</label><input class="form-control form-control-sm" name="sms_sender" maxlength="6" value="<%= c.sms_sender || '' %>"></div>
+  <div class="col-12"><label class="form-label">Message (must match your DLT-approved template)</label><textarea class="form-control form-control-sm" name="sms_message" rows="2" placeholder="{{otp}} is your OTP to log in to {{company}} ERP. It is valid for {{minutes}} minutes. Do not share it."><%= c.sms_message || '' %></textarea></div>
+  <details class="col-12"><summary>Custom gateway settings</summary><div class="row g-2 mt-1">
+    <div class="col-4"><select class="form-select form-select-sm" name="sms_method"><% ['POST','GET'].forEach(m => { %><option <%= c.sms_method === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+    <div class="col-8"><select class="form-select form-select-sm" name="sms_body_type"><% [['NONE','No body'],['FORM','Form fields'],['JSON','JSON']].forEach(([v,l]) => { %><option value="<%= v %>" <%= c.sms_body_type === v ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+    <div class="col-12"><input class="form-control form-control-sm" name="sms_url" placeholder="https://gateway/send?to={{mobile91}}&text={{message}}" value="<%= c.sms_url || '' %>"></div>
+    <div class="col-12"><input class="form-control form-control-sm" name="sms_headers" placeholder='Headers JSON, e.g. {"authorization":"{{key}}"}' value="<%= c.sms_headers || '' %>"></div>
+    <div class="col-12"><textarea class="form-control form-control-sm" name="sms_body" rows="2" placeholder='Body JSON, e.g. {"numbers":"{{mobile}}","message":"{{message}}"}'><%= c.sms_body || '' %></textarea></div>
+    <div class="col-6"><input class="form-control form-control-sm" name="sms_success_path" placeholder="Success field, e.g. status" value="<%= c.sms_success_path || '' %>"></div>
+    <div class="col-6"><input class="form-control form-control-sm" name="sms_success_value" placeholder="Success value, e.g. success" value="<%= c.sms_success_value || '' %>"></div>
+    <div class="col-12 text-muted">Placeholders: {{mobile}} {{mobile91}} {{otp}} {{message}} {{key}} {{template}} {{sender}} {{minutes}} {{company}}. Choosing MSG91 or Textlocal fills these in.</div>
+  </div></details>
+</div></div></div>
+<div class="col-xl-4"><div class="card h-100"><div class="card-header">Email (company mailbox, SMTP)</div><div class="card-body small row g-2">
+  <div class="col-8"><label class="form-label">SMTP server</label><input class="form-control form-control-sm" name="smtp_host" placeholder="smtp.gmail.com / smtp.office365.com" value="<%= c.smtp_host || '' %>"></div>
+  <div class="col-4"><label class="form-label">Port</label><input class="form-control form-control-sm" type="number" name="smtp_port" value="<%= c.smtp_port || 587 %>"></div>
+  <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="smtp_secure" value="1" id="ss" <%= c.smtp_secure ? 'checked' : '' %>><label class="form-check-label" for="ss">SSL from the start (port 465). Leave off for 587 (STARTTLS).</label></div></div>
+  <div class="col-12"><label class="form-label">Login</label><input class="form-control form-control-sm" name="smtp_user" autocomplete="off" value="<%= c.smtp_user || '' %>"></div>
+  <div class="col-12"><label class="form-label">Password / app password <%= c.has_pass ? '(saved — leave blank to keep)' : '' %></label><input class="form-control form-control-sm" type="password" name="smtp_pass" autocomplete="new-password"></div>
+  <div class="col-12"><label class="form-label">From</label><input class="form-control form-control-sm" name="smtp_from" placeholder="SUPREME SCS ERP &lt;erp@yourcompany.in&gt;" value="<%= c.smtp_from || '' %>"></div>
+  <div class="col-12"><label class="form-label">Subject</label><input class="form-control form-control-sm" name="email_subject" placeholder="Your {{company}} ERP login code" value="<%= c.email_subject || '' %>"></div>
+</div></div></div>
+</div>
+<div class="mt-3"><button class="btn btn-primary btn-sm"><i class="bi bi-save"></i> Save OTP settings</button></div>
+</form>
+<div class="card mt-3"><div class="card-header">Send a test code to yourself</div><div class="card-body small">
+  <form method="post" action="/users/otp/test" class="d-flex flex-wrap gap-2 align-items-center"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn btn-sm btn-outline-primary" name="channel" value="SMS"><i class="bi bi-phone"></i> Test SMS to <%= me.phone || '(no mobile on your user)' %></button>
+    <button class="btn btn-sm btn-outline-primary" name="channel" value="EMAIL"><i class="bi bi-envelope"></i> Test email to <%= me.email || '(no email on your user)' %></button>
+    <span class="text-muted">Save the settings first. The test uses code 123456.</span></form>
+</div></div>
+<div class="card mt-3"><div class="card-header">Recent codes</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+<thead><tr><th>When</th><th>User</th><th>By</th><th>Sent to</th><th>Status</th><th>Wrong tries</th><th>IP</th><th>Error</th></tr></thead><tbody>
+<% const S = { SENT: 'Waiting', VERIFIED: 'Used', EXPIRED: 'Expired', FAILED: 'Too many wrong', REPLACED: 'Replaced by new code', SEND_FAILED: 'Not sent' }; %>
+<% recent.forEach(r => { %><tr><td><%= r.created_at %></td><td><%= r.name %> <span class="text-muted">(<%= r.username %>)</span></td><td><%= r.channel === 'SMS' ? 'SMS' : 'Email' %></td><td><%= r.sent_to %></td>
+<td><span class="badge text-bg-<%= r.status === 'VERIFIED' ? 'success' : ['FAILED','SEND_FAILED'].includes(r.status) ? 'danger' : 'secondary' %>"><%= S[r.status] || r.status %></span></td><td><%= r.tries %></td><td><%= r.ip %></td><td class="text-danger"><%= r.error || '' %></td></tr><% }) %>
+<% if (!recent.length) { %><tr><td colspan="8" class="text-muted">None yet.</td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

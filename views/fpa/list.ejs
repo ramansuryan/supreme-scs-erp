@@ -1,17 +1,34 @@
 <%- include('../partials/header') %>
-<div class="page-head"><h1>Freight Payment Advice (FPA)</h1><div class="d-flex gap-2">
-<form><select class="form-select form-select-sm auto-submit" name="status"><option value="">All FPAs</option><% [['DRAFT','Waiting for approval'],['APPROVED','Approved, to pay'],['PAID','Paid'],['CANCELLED','Cancelled']].forEach(([k,l]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= l %></option><% }) %></select></form>
-<a class="btn btn-sm btn-primary" href="/fpa/new"><i class="bi bi-plus"></i> Prepare FPA</a></div></div>
-<div class="row g-3">
-<div class="col-xl-7"><div class="card"><div class="card-header">FPAs</div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
-<thead><tr><th>FPA no.</th><th>Date</th><th>Lorry owner / broker</th><th class="num">Challans</th><th class="num">Deductions</th><th class="num">Amount</th><th>Status</th><th>Paid</th></tr></thead><tbody>
-<% rows.forEach(f => { %><tr><td><a href="/fpa/<%= f.id %>"><%= f.fpa_no %></a></td><td><%= h.fmtDate(f.fpa_date) %></td><td><%= f.vendor_name %></td><td class="num"><%= f.n %></td><td class="num"><%= f.deduction ? h.money(f.deduction) : '' %></td><td class="num fw-semibold"><%= h.money(f.net_amount) %></td>
-<td><%- include('../partials/status', { s: { DRAFT: 'PENDING', APPROVED: 'OPEN', PAID: 'PAID', CANCELLED: 'CANCELLED' }[f.status] }) %> <span class="small text-muted"><%= f.status === 'DRAFT' ? 'to approve' : f.status === 'APPROVED' ? 'to pay' : '' %></span></td><td class="small"><%= f.paid_on ? h.fmtDate(f.paid_on) + ' · ' + (f.utr || f.mode) : '' %></td></tr><% }) %>
-<% if (!rows.length) { %><tr><td colspan="8" class="text-center text-muted py-4">No FPAs yet.</td></tr><% } %></tbody></table></div></div></div>
-<div class="col-xl-5"><div class="card"><div class="card-header">Lorry owners waiting for payment</div><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
-<thead><tr><th>Lorry owner / broker</th><th class="num">Challans</th><th class="num">Payable</th><th>Oldest</th><th></th></tr></thead><tbody>
-<% waiting.forEach(w => { %><tr><td><%= w.name %><%- !w.bank_ac ? '<div class="small text-danger">bank details missing</div>' : '' %><%- !w.pan ? '<div class="small text-danger">PAN missing</div>' : '' %></td><td class="num"><%= w.n %></td><td class="num fw-semibold"><%= h.money(w.amt) %></td><td class="small"><%= h.fmtDate(w.oldest) %></td><td><a class="btn btn-sm btn-outline-primary" href="/fpa/new?vendor_id=<%= w.id %>">Prepare</a></td></tr><% }) %>
-<% if (!waiting.length) { %><tr><td colspan="5" class="text-muted text-center py-3">Nobody is waiting.</td></tr><% } %></tbody></table></div>
-<div class="card-body small text-muted py-2">Only challans whose vehicle has arrived (or that have no manifest) and that aren't already in an FPA are listed.</div></div></div>
+<div class="gt-look">
+<%- include('_tabs', { tab: 'search' }) %>
+<div class="gt-panel">
+<form class="gt-form" style="grid-template-columns:80px 0 minmax(0,1fr) 80px 0 minmax(0,1fr) 70px 14px minmax(0,1.2fr) 110px">
+  <label>Branch</label><span></span><select class="form-select" name="branch_id"><option value=""></option><% branches.forEach(b => { %><option value="<%= b.id %>" <%= s.branch_id === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select>
+  <label>Vendor</label><span></span><select class="form-select" name="vendor_id"><option value=""></option><% vendors.forEach(v => { %><option value="<%= v.id %>" <%= s.vendor_id === v.id ? 'selected' : '' %>><%= v.name %></option><% }) %></select>
+  <label>Period</label><span class="gt-star">*</span><div class="gt-pair"><input type="date" class="form-control" name="from" value="<%= s.from %>"> To <input type="date" class="form-control" name="to" value="<%= s.to %>"></div>
+  <button class="btn btn-gt">Show</button>
+  <label class="text-muted">FPA #</label><span></span><input class="form-control" name="no" value="<%= s.no %>">
+  <label class="text-muted">LHC Type</label><span></span><select class="form-select" name="lhc_type"><option value=""></option><% ['ADVANCE','BALANCE'].forEach(t => { %><option <%= s.lhc_type === t ? 'selected' : '' %>><%= t %></option><% }) %></select>
+  <label class="text-muted">Status</label><span></span><div class="gt-pair"><select class="form-select" name="status"><option value=""></option><% [['DRAFT','Waiting for approval'],['APPROVED','Approved, to pay'],['PAID','Paid'],['CANCELLED','Cancelled']].forEach(([k,l]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= l %></option><% }) %></select><input class="form-control" name="utr" value="<%= s.utr %>" placeholder="UTR"></div><span></span>
+</form>
+<div class="gt-grid" data-pager>
+  <div class="gt-toolbar"><a class="btn btn-gt" style="text-transform:none" href="/fpa?<%= qs %><%= qs ? '&' : '' %>format=xlsx">Export to Excel</a>
+    <div class="gt-search"><input placeholder="search..." data-pager-search><button type="button" class="btn btn-gt"><i class="bi bi-search"></i> Search</button></div></div>
+  <div class="table-responsive"><table class="gt-table">
+  <thead><tr><th data-sort>S#</th><th data-sort>FPA #</th><th data-sort>FPA Date</th><th data-sort>Type</th><th data-sort>Branch Name</th><th data-sort>Vendor Name</th><th data-sort>No Of LHC</th><th data-sort class="num">Amount</th><th data-sort>Status</th><th class="text-center">Action</th></tr></thead><tbody>
+  <% rows.forEach((f, i) => { %><tr data-pager-row><td><%= i + 1 %></td><td><a href="/fpa/<%= f.id %>"><%= f.fpa_no %></a></td><td data-sort-value="<%= f.fpa_date %>"><%= h.fmtDate(f.fpa_date) %></td><td><%= f.lhc_type === 'ADVANCE' ? 'Advance' : 'Balance' %></td><td><%= f.branch_name || '' %></td><td><%= f.vendor_name %></td>
+    <td><%= (f.lhc_nos || '').split(', ').join(',\n') %><%= f.n > 1 ? '' : ',' %></td><td class="num" data-sort-value="<%= f.net_amount %>"><%= h.money(f.net_amount).replace(/\.00$/, '') %></td>
+    <td class="small"><%= { DRAFT: 'Waiting for approval', APPROVED: 'Approved — to pay', PAID: 'Paid', CANCELLED: 'Cancelled' }[f.status] %><%= f.status === 'PAID' ? ' ' + h.fmtDate(f.paid_on) + ' · ' + (f.utr || f.mode) : '' %></td>
+    <td class="text-center gt-act" style="min-width:170px">
+      <% if (f.status === 'DRAFT' && can('fpa_change')) { %><a class="btn" href="/fpa/<%= f.id %>/edit">Edit</a><% } else { %><a class="btn" href="/fpa/<%= f.id %>">Open</a><% } %><% if (['DRAFT','APPROVED'].includes(f.status) && can('fpa_change')) { %><form class="d-inline" method="post" action="/fpa/<%= f.id %>/cancel" data-confirm="Cancel <%= f.fpa_no %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn">Cancel</button></form><% } %><br>
+      <a class="btn" href="/fpa/<%= f.id %>/print" target="_blank">Print</a></td></tr><% }) %>
+  <% if (!rows.length) { %><tr><td colspan="10" style="background:#a9c5ef">No FPAs found.</td></tr><% } %></tbody></table></div>
+  <%- include('_pager') %>
 </div>
+<div class="gt-box"><div class="gt-toolbar">Lorry owners waiting for balance payment</div><div class="table-responsive"><table class="gt-table">
+<thead><tr><th>Lorry owner / broker</th><th class="num">Challans</th><th class="num">Payable</th><th>Oldest</th><th></th></tr></thead><tbody>
+<% waiting.forEach(w => { %><tr><td><%= w.name %><%- !w.bank_ac ? ' <span class="text-danger">· bank details missing</span>' : '' %><%- !w.pan ? ' <span class="text-danger">· PAN missing</span>' : '' %></td><td class="num"><%= w.n %></td><td class="num fw-semibold"><%= h.money(w.amt) %></td><td><%= h.fmtDate(w.oldest) %></td><td><a class="btn btn-gt btn-sm" style="text-transform:none" href="/fpa/new?lhc_type=BALANCE&all_branches=1&vendor_id=<%= w.id %>">Prepare</a></td></tr><% }) %>
+<% if (!waiting.length) { %><tr><td colspan="5" class="text-muted text-center py-3">Nobody is waiting.</td></tr><% } %></tbody></table></div>
+<div class="gt-note pb-2">Only challans whose vehicle has arrived (or that have no manifest) and that aren't already in an FPA are listed.</div></div>
+</div></div>
 <%- include('../partials/footer') %>

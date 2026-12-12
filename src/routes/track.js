@@ -12,6 +12,7 @@ router.get('/', (req, res) => {
     if (g) events = db.prepare(`SELECT e.event, e.at, b.name AS branch_name FROM gr_events e LEFT JOIN branches b ON b.id = e.branch_id
       WHERE e.gr_id = ? AND e.event NOT IN ('EDITED') ORDER BY e.id`).all(g.id);
   }
-  res.render('track', { title: 'Track consignment', q, g, events });
+  const live = g && !g.cancelled ? require('../lib/tracking').forGr(g.id) : null;
+  res.render('track', { title: 'Track consignment', q, g, events, live: live && live.last_place ? { place: live.last_place, at: live.last_at } : null });
 });
 module.exports = router;

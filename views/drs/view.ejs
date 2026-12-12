@@ -12,4 +12,5 @@
 </tr><% }) %></tbody></table></div></div>
 <% if (d.status === 'OUT' && can('ops')) { %><button class="btn btn-success mt-3">Close DRS</button><% } %>
 </form>
+<%- include('../partials/ewb-movement', { mv: 'DRS', mid: d.id }) %>
 <%- include('../partials/footer') %>

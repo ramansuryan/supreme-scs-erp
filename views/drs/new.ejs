@@ -11,5 +11,6 @@
 <thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="d"></th><th>GR no.</th><th>From</th><th>Consignee</th><th>Address</th><th>Phone</th><th class="num">Pkgs</th><th>Pay</th><th class="num">To-pay ₹</th></tr></thead>
 <tbody><% pending.forEach(g => { %><tr><td><input type="checkbox" class="form-check-input" name="gr_ids" value="<%= g.id %>" data-group="d" data-pkgs="<%= g.packages %>"></td><td><%= g.gr_no %></td><td><%= g.origin_name %></td><td><%= g.consignee_name %></td><td class="small"><%= g.consignee_address || '' %></td><td><%= g.consignee_phone || '' %></td><td class="num"><%= g.packages %></td><td><%= g.payment_type %></td><td class="num"><%= g.payment_type === 'TOPAY' ? h.money(g.total) : '' %></td></tr><% }) %>
 <% if (!pending.length) { %><tr><td colspan="9" class="text-center text-muted py-4">No GRs waiting for delivery.</td></tr><% } %></tbody></table></div></div>
+<% if (can('ewaybill') && ewbMode !== 'OFF') { %><label class="form-check mt-3"><input type="checkbox" class="form-check-input" name="ewb_partb" value="1" checked> Update Part B of the e-way bills on the portal with this vehicle</label><% } %>
 <button class="btn btn-primary mt-3">Create DRS</button></form>
 <%- include('../partials/footer') %>

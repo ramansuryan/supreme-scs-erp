@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<div class="gt-look">
+<%- include('_tabs', { tab: 'entry' }) %>
+<div class="gt-panel">
+<div class="page-head"><h1>Edit FPA <%= f.fpa_no %> <span class="badge text-bg-<%= f.lhc_type === 'ADVANCE' ? 'info' : 'secondary' %> fs-6"><%= f.lhc_type === 'ADVANCE' ? 'Advance' : 'Balance' %></span></h1><a class="btn btn-sm btn-outline-secondary" href="/fpa/<%= f.id %>">Back</a></div>
+<form method="post" action="/fpa/<%= f.id %>/edit"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card mb-3"><div class="card-body row g-2 small">
+  <div class="col-md-4"><div class="text-muted">Vendor</div><b><%= f.vendor_name %></b></div>
+  <div class="col-md-2"><label class="form-label">FPA Date</label><input type="date" class="form-control form-control-sm" name="fpa_date" value="<%= f.fpa_date %>"></div>
+  <div class="col-md-6"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks" value="<%= f.remarks || '' %>"></div>
+</div></div>
+<div class="card"><div class="table-responsive"><table class="gt-table">
+<thead><tr><th>Keep</th><th>LHC #</th><th>LHC Date</th><th>Vehicle Number</th><th>Route</th><th class="num">Net payable</th><th class="num">Paid before</th><% if (f.lhc_type !== 'ADVANCE') { %><th style="width:110px">Deduction ₹</th><th style="width:200px">Reason</th><% } %><th class="num">This advice</th></tr></thead><tbody>
+<% f.lines.forEach(x => { %><tr><td><input type="checkbox" class="form-check-input" name="keep" value="<%= x.lhc_id %>" checked></td><td><a href="/lhc/<%= x.lhc_id %>" target="_blank"><%= x.lhc_no %></a></td><td><%= h.fmtDate(x.lhc_date) %></td><td><%= x.vehicle_no || '' %></td><td><%= x.from_code || '' %> → <%= x.to_code || '' %></td>
+<td class="num"><%= h.money(x.net_payable) %></td><td class="num"><%= h.money(x.advance_paid + x.balance_paid) %></td>
+<% if (f.lhc_type !== 'ADVANCE') { %><td><input type="number" min="0" step="0.01" class="form-control form-control-sm text-end" name="ded_<%= x.lhc_id %>" value="<%= x.deduction || '' %>" <%= x.balance_paid > 0 ? 'disabled' : '' %>></td><td><input class="form-control form-control-sm" name="why_<%= x.lhc_id %>" value="<%= x.deduction_reason || '' %>"></td><% } %>
+<td class="num fw-semibold"><%= h.money(x.amount) %></td></tr><% }) %></tbody></table></div></div>
+<div class="d-flex gap-2 mt-3"><button class="btn btn-primary">Save changes</button><span class="small text-muted align-self-center">Untick a challan to take it out of this FPA; it becomes free to pay in another one. To add challans, cancel this FPA and prepare a new one.</span></div>
+</form>
+</div></div>
+<%- include('../partials/footer') %>

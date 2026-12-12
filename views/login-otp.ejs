@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter the code · <%= company.name %></title>
+<link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+<link rel="stylesheet" href="/vendor/icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="/static/css/app.css"><link rel="icon" href="data:,"></head>
+<body><div class="login-wrap"><div class="card login-card shadow"><div class="card-body p-4">
+  <div class="text-center mb-3"><i class="bi bi-shield-lock fs-1 text-danger"></i><h1 class="h5 mt-2 mb-0"><%= company.name %></h1><div class="text-muted small">Two-step login</div></div>
+  <% if (error) { %><div class="alert alert-danger py-2"><%= error %></div><% } %>
+  <% if (info) { %><div class="alert alert-info py-2"><%= info %></div><% } %>
+  <% if (c && c.status === 'SENT') { %>
+  <p class="small mb-2">Hello <%= u.name %>. We sent a <%= conf.length %>-digit code <%= c.channel === 'SMS' ? 'by SMS to' : 'by email to' %> <b><%= c.sent_to %></b>. It is valid for <%= conf.valid_minutes %> minutes.</p>
+  <% if (c.test_code) { %><div class="alert alert-warning py-2 small"><b>Practice mode</b> — no SMS or email is sent. Your code is <b class="fs-5"><%= c.test_code %></b></div><% } %>
+  <% } else { %><p class="small mb-2">Hello <%= u.name %>. Ask for a code below.</p><% } %>
+  <form method="post" action="/login/otp">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="mb-3"><label class="form-label">Code</label><input class="form-control form-control-lg text-center" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus required style="letter-spacing:6px"></div>
+    <button class="btn btn-danger w-100">Verify and log in</button>
+  </form>
+  <form method="post" action="/login/otp/resend" class="mt-3 d-flex flex-wrap gap-2 justify-content-center"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% channels.forEach(ch => { %><button class="btn btn-sm btn-outline-secondary" name="channel" value="<%= ch.ch %>"><i class="bi bi-<%= ch.ch === 'SMS' ? 'phone' : 'envelope' %>"></i> <%= c && c.channel === ch.ch ? 'Send again' : 'Send' %> <%= ch.ch === 'SMS' ? 'by SMS' : 'by email' %></button><% }) %>
+  </form>
+  <div class="text-center mt-3 small"><a href="/login">Cancel</a></div>
+</div></div></div></body></html>

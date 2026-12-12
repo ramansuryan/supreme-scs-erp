@@ -1,79 +1,34 @@
 <%- include('../partials/header') %>
-<div class="legacy-module-screen">
-  <div class="legacy-module-titlebar"><strong>MANIFEST</strong><a href="/" class="legacy-close" title="Close">×</a></div>
-  <div class="legacy-module-companybar">
-    <span><b>Company :</b> <%= company.name %></span><span><b>Login By :</b> <%= user.username %></span>
-    <span><b>Login Branch :</b> <%= workingBranch.name %></span><span><b>Division :</b> <%= workingBranch.code %></span>
-    <span><b>Financial Year :</b> <%= h.fyLabel() %></span>
-  </div>
-  <div class="legacy-module-tabs"><a href="/manifest">Search</a><a href="/manifest/new" class="active">Entry</a><a href="/manifest?status=CANCELLED">Cancel</a></div>
-  <div class="legacy-module-content">
-    <form method="post" action="/manifest/new" id="manifestEntryForm">
-      <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <div class="legacy-manifest-form-grid">
-        <label>Branch <b class="required-star">*</b><input value="<%= origin %>" readonly></label>
-        <label>Manifest Date &amp; Time <b class="required-star">*</b><span class="legacy-date-time">
-          <input type="date" name="manifest_date" value="<%= today %>" required><input type="time" name="manifest_time" value="<%= now %>" required></span></label>
-        <label>Manifest # <b class="required-star">*</b><span class="legacy-inline-field"><input value="Generated on save" readonly><span><input type="checkbox" checked disabled> Auto</span></span></label>
-        <label>To Station <b class="required-star">*</b><select name="to_branch_id" required><option value="">Select</option>
-          <% toBranches.forEach(b => { %><option value="<%= b.id %>" <%= dest === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %>
-        </select></label>
-        <label>Manifest Type <b class="required-star">*</b><select name="manifest_type" required>
-          <option value="LOCAL" selected>Local</option><option value="PICKUP">Pickup</option><option value="LONG ROUTE">Long Route</option>
-          <option value="CROSSING">Crossing</option><option value="DELIVERY TRIP SHEET">Delivery Trip Sheet</option>
-        </select></label>
-        <label>Delivery Location<input name="delivery_location" maxlength="250"></label>
-        <label>Trip ID<span class="legacy-inline-field"><input name="trip_id" maxlength="100"><a class="legacy-blue-button" href="/manifest?status=DISPATCHED" target="_blank" rel="noopener">OPEN TRIP</a></span></label>
-        <label>Exact Loading Point<input name="loading_point" maxlength="250"></label>
-        <label>Exact Delivery Point<input name="delivery_point" maxlength="250"></label>
-        <label>Vehicle Type<select name="vehicle_type" id="manifestVehicleType" required><option value="MARKET">MARKET</option><option value="OWN">OWN</option><option value="ATTACHED">ATTACHED</option></select></label>
-        <label>Vendor<input id="manifestVendor" readonly></label>
-        <label>Vehicle # <b class="required-star">*</b><span class="legacy-inline-field"><select name="vehicle_id" id="manifestVehicle" required><option value="">Select vehicle</option>
-          <% vehicles.forEach(v => { %><option value="<%= v.id %>" data-ownership="<%= v.ownership %>" data-vendor="<%= v.vendor_name || '' %>" data-capacity="<%= v.capacity_kg || '' %>"><%= v.number %></option><% }) %>
-        </select><a class="legacy-blue-button" href="/masters/vehicles/new" target="_blank" rel="noopener">+</a></span></label>
-        <label>Capacity<input id="manifestCapacity" readonly></label>
-        <label>Driver 1 <b class="required-star">*</b><span class="legacy-inline-field"><select name="driver_id" id="manifestDriver1" required><option value="">Select driver</option>
-          <% drivers.forEach(d => { %><option value="<%= d.id %>" data-phone="<%= d.phone || '' %>"><%= d.name %></option><% }) %>
-        </select><a class="legacy-blue-button" href="/masters/drivers/new" target="_blank" rel="noopener">+</a></span></label>
-        <label>Mobile #<input id="manifestDriver1Phone" readonly></label>
-        <label>Driver 2<span class="legacy-inline-field"><select name="driver2_id" id="manifestDriver2"><option value="">Select driver</option>
-          <% drivers.forEach(d => { %><option value="<%= d.id %>" data-phone="<%= d.phone || '' %>"><%= d.name %></option><% }) %>
-        </select><a class="legacy-blue-button" href="/masters/drivers/new" target="_blank" rel="noopener">+</a></span></label>
-        <label>Mobile #<input id="manifestDriver2Phone" readonly></label>
-        <label>Consolidated Ewaybill #<input name="consolidated_ewaybill_no" maxlength="20"></label>
-        <label>Date<input type="date" name="consolidated_ewaybill_date"></label>
-        <label>Loaded By <b class="required-star">*</b><input name="loaded_by" maxlength="120" required></label>
-        <label>Loading Time<input type="time" name="loading_time"></label>
-        <label>Estimate Arrival At Destination<input type="date" name="estimated_arrival_date"></label>
-        <label>Estimate Arrival Time<input type="time" name="estimated_arrival_time"></label>
-        <label class="legacy-checkbox-field"><input type="checkbox" name="direct_delivery" value="1"> Direct Delivery To Customer</label>
-        <label class="legacy-manifest-remarks">Remarks<textarea name="remarks" rows="2" maxlength="1000"></textarea></label>
-      </div>
-      <div class="legacy-manifest-gr-header">
-        <b>GRs in stock at this branch (<%= pending.length %>)</b>
-        <span>Selected: <strong data-count="gr">0</strong> GRs · Pkgs <strong data-sum-of="gr" data-key="pkgs">0</strong> · Wt <strong data-sum-of="gr" data-key="wt">0</strong> kg</span>
-      </div>
-      <% if (dest) { %><input type="hidden" name="dest_filter" value="<%= dest %>"><% } %>
-      <div class="legacy-table-scroll legacy-manifest-gr-table">
-        <table class="legacy-data-table">
-          <thead><tr><th><input type="checkbox" data-check-all="gr" aria-label="Select all GRs"></th><th>GR #</th><th>Date</th><th>Destination</th><th>Consignee</th><th>Billing Party</th><th>Pkgs</th><th>Charged Wt</th><th>E-way Bill till</th></tr></thead>
-          <tbody>
-          <% pending.forEach(g => { const exp = g.ewaybill_expiry && g.ewaybill_expiry < h.today(); %><tr>
-            <td><input type="checkbox" name="gr_ids" value="<%= g.id %>" data-group="gr" data-pkgs="<%= g.packages %>" data-wt="<%= g.charged_weight %>"></td>
-            <td><a href="/gr/<%= g.id %>" target="_blank" rel="noopener"><%= g.gr_no %></a></td><td><%= h.fmtDate(g.gr_date) %></td>
-            <td><%= g.dest_name %></td><td><%= g.consignee_name %></td><td><%= g.customer_name || '' %></td>
-            <td><%= g.packages %></td><td><%= g.charged_weight %></td><td class="<%= exp ? 'text-danger fw-bold' : '' %>"><%= h.fmtDate(g.ewaybill_expiry) %><%= exp ? ' EXPIRED' : '' %></td>
-          </tr><% }) %>
-          <% if (!pending.length) { %><tr><td colspan="9" class="legacy-empty">No GRs waiting for despatch.</td></tr><% } %>
-          </tbody>
-        </table>
-      </div>
-      <div class="legacy-module-actions">
-        <button class="legacy-blue-button" type="submit">CONTINUE</button>
-        <button class="legacy-blue-button" type="submit" name="make_lhc" value="1">CONTINUE &amp; CREATE LHC</button>
-        <a class="legacy-module-cancel" href="/manifest">CANCEL</a>
-      </div>
-    </form>
-  </div>
+<div class="page-head"><h1>New manifest — despatch from <%= workingBranch.name %></h1></div>
+<form class="card card-body mb-3 py-2" method="get"><div class="d-flex gap-2 align-items-end">
+  <div><label class="form-label">Show GRs for destination</label><select class="form-select form-select-sm auto-submit" name="dest"><option value="">All destinations</option>
+  <% toBranches.forEach(b => { %><option value="<%= b.id %>" <%= dest === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div></div></form>
+<form method="post" action="/manifest/new">
+<input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card mb-3"><div class="card-body"><div class="row g-2">
+  <div class="col-md-2"><label class="form-label req">Date</label><input type="date" class="form-control form-control-sm" name="manifest_date" value="<%= today %>"></div>
+  <div class="col-md-3"><label class="form-label req">Vehicle going to</label><select class="form-select form-select-sm" name="to_branch_id" required><option value="">—</option>
+    <% toBranches.forEach(b => { %><option value="<%= b.id %>" <%= dest === b.id ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+  <div class="col-md-3"><label class="form-label req">Vehicle</label><select class="form-select form-select-sm" name="vehicle_id" required><option value="">—</option>
+    <% vehicles.forEach(v => { %><option value="<%= v.id %>"><%= v.number %> <%= v.type ? '(' + v.type + ')' : '' %></option><% }) %></select></div>
+  <div class="col-md-2"><label class="form-label">Driver</label><select class="form-select form-select-sm" name="driver_id"><option value="">—</option>
+    <% drivers.forEach(d => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+  <div class="col-md-2"><label class="form-label">Remarks</label><input class="form-control form-control-sm" name="remarks"></div>
 </div>
+<div class="small text-muted mt-2">Vehicle or driver missing? Add it in <a href="/masters/vehicles/new">Vehicles</a> / <a href="/masters/drivers/new">Drivers</a>. GRs going beyond this branch's destination can be loaded too — they'll be received as "at transit branch" and sent on.</div>
+</div></div>
+<div class="card"><div class="card-header d-flex justify-content-between"><span>GRs in stock at this branch (<%= pending.length %>)</span>
+  <span class="small">Selected: <b data-count="gr">0</b> GRs · Pkgs <b data-sum-of="gr" data-key="pkgs">0</b> · Wt <b data-sum-of="gr" data-key="wt">0</b> kg</span></div>
+<div class="table-responsive"><table class="table table-sm table-hover mb-0">
+<thead><tr><th><input type="checkbox" class="form-check-input" data-check-all="gr"></th><th>GR no.</th><th>Date</th><th>Destination</th><th>Consignee</th><th>Billing party</th><th class="num">Pkgs</th><th class="num">Wt</th><th>E-way bill till</th></tr></thead>
+<tbody><% pending.forEach(g => { const exp = g.ewaybill_expiry && g.ewaybill_expiry < h.today(); %><tr>
+  <td><input type="checkbox" class="form-check-input" name="gr_ids" value="<%= g.id %>" data-group="gr" data-pkgs="<%= g.packages %>" data-wt="<%= g.charged_weight %>"></td>
+  <td><a href="/gr/<%= g.id %>" target="_blank"><%= g.gr_no %></a></td><td><%= h.fmtDate(g.gr_date) %></td><td><%= g.dest_name %></td><td><%= g.consignee_name %></td><td><%= g.customer_name || '' %></td>
+  <td class="num"><%= g.packages %></td><td class="num"><%= g.charged_weight %></td><td class="<%= exp ? 'text-danger fw-bold' : '' %>"><%= h.fmtDate(g.ewaybill_expiry) %><%= exp ? ' EXPIRED' : '' %></td>
+</tr><% }) %>
+<% if (!pending.length) { %><tr><td colspan="9" class="text-center text-muted py-4">No GRs waiting for despatch.</td></tr><% } %>
+</tbody></table></div></div>
+<% if (can('ewaybill') && ewbMode !== 'OFF') { %><label class="form-check mt-3"><input type="checkbox" class="form-check-input" name="ewb_partb" value="1" checked> Update Part B of the e-way bills on the portal with this vehicle</label><% } %>
+<div class="mt-3 d-flex gap-2"><button class="btn btn-primary">Create manifest</button><button class="btn btn-outline-primary" name="make_lhc" value="1">Create manifest & lorry hire challan</button></div>
+</form>
 <%- include('../partials/footer') %>

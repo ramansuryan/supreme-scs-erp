@@ -18,9 +18,9 @@ router.get('/', (req, res) => {
     incoming: one(`SELECT COUNT(*) n FROM manifests WHERE to_branch_id = ? AND status = 'DISPATCHED' AND cancelled = 0`, br),
     godown: one(`SELECT COUNT(*) n FROM grs WHERE current_branch_id = ? AND status = 'ARRIVED' AND cancelled = 0`, br),
     pendingPod: one(`SELECT COUNT(*) n FROM grs g WHERE ${scope} AND status = 'DELIVERED' AND pod_status = 'PENDING'`, ...sp),
-    unbilled: one(`SELECT COUNT(*) n, COALESCE(SUM(total),0) amt FROM grs WHERE payment_type = 'TBB' AND bill_id IS NULL AND cancelled = 0`),
+    unbilled: one(`SELECT COUNT(*) n, COALESCE(SUM(total),0) amt FROM grs WHERE payment_type = 'TBB' AND bill_id IS NULL AND acc_hold = 0 AND cancelled = 0`),
     outstanding: one(`SELECT COALESCE(SUM(total - received),0) amt, COALESCE(SUM(CASE WHEN due_date < ? THEN total - received ELSE 0 END),0) overdue FROM bills WHERE cancelled = 0`, t),
-    lhcDue: one(`SELECT COALESCE(SUM(net_payable - advance_paid - balance_paid),0) amt, COUNT(*) n FROM lhcs WHERE cancelled = 0 AND net_payable - advance_paid - balance_paid > 0.005`),
+    lhcDue: one(`SELECT COALESCE(SUM(net_payable - advance_paid - balance_paid),0) amt, COUNT(*) n FROM lhcs WHERE cancelled = 0 AND acc_hold = 0 AND net_payable - advance_paid - balance_paid > 0.005`),
   };
   const trend = db.prepare(`SELECT gr_date d, COUNT(*) n, COALESCE(SUM(sub_total),0) amt FROM grs g WHERE ${scope} AND cancelled = 0 AND gr_date >= ? GROUP BY gr_date ORDER BY gr_date`).all(...sp, h.addDays(t, -13));
   const days = []; for (let i = 13; i >= 0; i--) { const d = h.addDays(t, -i); const r = trend.find((x) => x.d === d); days.push({ d, n: r ? r.n : 0, amt: r ? r.amt : 0 }); }
@@ -37,6 +37,8 @@ router.get('/', (req, res) => {
   const ewb = db.prepare(`SELECT id, gr_no, ewaybill_no, ewaybill_expiry FROM grs g WHERE ${scope} AND cancelled = 0 AND status NOT IN ('DELIVERED','CANCELLED')
     AND ewaybill_expiry IS NOT NULL AND ewaybill_expiry <= ? ORDER BY ewaybill_expiry LIMIT 20`).all(...sp, h.addDays(t, 1));
   const defaultPw = db.prepare(`SELECT must_change_pw FROM users WHERE id = ?`).get(req.session.user.id);
+  if (h.can(req.session.user, 'users')) { const n = require('../lib/security').pendingCount(); if (n) alerts.push({ text: `${n} computer${n > 1 ? 's' : ''} waiting for approval to use the ERP`, link: '/users/security', icon: 'pc-display' }); }
+  if (h.can(req.session.user, 'tracking')) require('../lib/tracking').active().filter((t) => t.alerts.length).forEach((t) => alerts.push({ text: `Tracking — ${t.vehicle_no || t.mobile}: ${t.alerts.join('; ')}`, link: '/tracking/' + t.id }));
   if (h.can(req.session.user, 'agreements')) require('../lib/warehouse').agreementAlerts().forEach((a) => alerts.push({ what: `${a.warehouse_name} (${a.party_name})`, doc: 'Warehouse agreement', exp: a.end_date, link: '/warehouse/agreement/' + a.id }));
   res.render('dashboard', { title: 'Dashboard', s, days, topCustomers, alerts, ewb, maxDay: Math.max(1, ...days.map((d) => d.amt)), defaultPw });
 });

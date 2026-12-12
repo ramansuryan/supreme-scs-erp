@@ -1,0 +1,8 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Portal call log</h1><a class="btn btn-sm btn-outline-secondary" href="/settings/gov-api">Back</a></div>
+<form class="card card-body mb-3 row g-2 flex-row small"><div class="col-md-2"><select class="form-select form-select-sm" name="kind"><option value="">Both portals</option><% Object.entries(KIND).forEach(([k, l]) => { %><option value="<%= k %>" <%= q.kind === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-3"><input class="form-control form-control-sm" name="ref" value="<%= q.ref || '' %>" placeholder="Bill / note no. or e-way bill no."></div>
+<div class="col-md-2"><label class="form-check mt-1"><input type="checkbox" class="form-check-input" name="failed" value="1" <%= q.failed ? 'checked' : '' %>> Failed only</label></div><div class="col-md-2"><button class="btn btn-sm btn-outline-secondary">Show</button></div></form>
+<div class="card"><%- include('_gov-log-rows', { rows }) %></div>
+<p class="small text-muted mt-2">Every login and every call to the e-invoice and e-way bill portals, with the data sent (passwords and keys are never logged) and the reply. This log cannot be changed or deleted.</p>
+<%- include('../partials/footer') %>

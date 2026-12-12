@@ -221,7 +221,7 @@ function upsertTdsEntry(source, sourceId, e) {
 }
 function syncTdsLHC(lhcId) {
   const l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(lhcId);
-  if (!l || l.cancelled || l.is_opening) return upsertTdsEntry('LHC', lhcId, null); // opening LHC: TDS was handled in the old software
+  if (!l || l.cancelled || l.is_opening || l.acc_hold) return upsertTdsEntry('LHC', lhcId, null); // opening LHC: TDS was handled in the old software; held: not released to accounts yet
   const v = db.prepare('SELECT * FROM vendors WHERE id = ?').get(l.vendor_id);
   const section = l.tds_section || vendorLorryTds(v).section;
   upsertTdsEntry('LHC', lhcId, { section_code: section, vendor_id: l.vendor_id, branch_id: l.from_branch_id, tx_date: l.lhc_date,
@@ -298,7 +298,7 @@ function postGR(grId) {
   const g = db.prepare('SELECT * FROM grs WHERE id = ?').get(grId);
   if (!g) return null;
   let v = null;
-  const ok = !g.cancelled && !(g.is_opening && g.payment_type === 'PAID') && (g.payment_type === 'PAID' || (g.payment_type === 'TOPAY' && g.status === 'DELIVERED'));
+  const ok = !g.cancelled && !g.acc_hold && !(g.is_opening && g.payment_type === 'PAID') && (g.payment_type === 'PAID' || (g.payment_type === 'TOPAY' && g.status === 'DELIVERED'));
   if (ok && g.total > 0) {
     const br = g.payment_type === 'PAID' ? g.origin_branch_id : g.dest_branch_id;
     const date = g.payment_type === 'PAID' ? g.gr_date : String(g.delivered_at || h.today()).slice(0, 10);
@@ -322,7 +322,7 @@ function postReceipt(mrId) {
 function postLHC(lhcId) {
   const l = db.prepare('SELECT l.*, v.name AS vendor_name, vh.number AS vehicle_no FROM lhcs l JOIN vendors v ON v.id = l.vendor_id LEFT JOIN vehicles vh ON vh.id = l.vehicle_id WHERE l.id = ?').get(lhcId);
   syncTdsLHC(lhcId);
-  if (!l || l.cancelled || l.is_opening) return upsertAuto('LHC', lhcId, null); // opening LHC: balance sits in the vendor's opening
+  if (!l || l.cancelled || l.is_opening || l.acc_hold) return upsertAuto('LHC', lhcId, null); // opening LHC: balance sits in the vendor's opening; held: not released yet
   const br = l.from_branch_id;
   const expense = h.r2(l.hire_amount + l.loading_charges + l.other_charges + l.detention - l.deductions);
   return upsertAuto('LHC', lhcId, { vtype: 'PURCHASE', vdate: l.lhc_date, branch_id: br, narration: `Lorry hire ${l.vehicle_no || ''} — ${l.vendor_name}`, ref_no: l.lhc_no, lines: [
@@ -332,7 +332,7 @@ function postLHCPayment(payId) {
   const p = db.prepare('SELECT p.*, l.vendor_id, l.lhc_no, l.from_branch_id, l.cancelled AS lc FROM lhc_payments p JOIN lhcs l ON l.id = p.lhc_id WHERE p.id = ?').get(payId);
   if (!p || p.fpa_id) return null; // FPA payments are posted as one voucher by the FPA
   const acc = p.account_id || defaultReceiptAccount(p.mode === 'CASH' ? 'CASH' : 'BANK', p.from_branch_id);
-  const br = p.branch_id || db.prepare('SELECT branch_id FROM accounts WHERE id = ?').get(acc).branch_id || p.from_branch_id;
+  const br = db.prepare('SELECT branch_id FROM accounts WHERE id = ?').get(acc).branch_id || p.from_branch_id;
   return upsertAuto('LHC_PAY', payId, { vtype: 'PAYMENT', vdate: p.pay_date, branch_id: br, narration: `${p.pay_type === 'ADVANCE' ? 'Advance' : 'Balance'} lorry hire ${p.lhc_no} by ${p.mode} ${p.ref_no || ''}`.trim(), ref_no: p.voucher_no, lines: [
     { account_id: vendorAccount(p.vendor_id), dr: p.amount }, { account_id: acc, cr: p.amount }] });
 }

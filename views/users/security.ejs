@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Devices &amp; login security</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-primary" href="/users/otp"><i class="bi bi-shield-lock"></i> OTP at login</a><a class="btn btn-sm btn-outline-secondary" href="/users">Users</a></div></div>
+<div class="row g-3">
+<div class="col-xl-4"><div class="card h-100"><div class="card-header">Rules</div><div class="card-body small">
+<form method="post" action="/users/security" class="row g-2"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-12"><label class="form-label fw-semibold">Approved computers only</label>
+<select class="form-select form-select-sm" name="device_check"><option value="OFF" <%= s.device_check === 'OFF' ? 'selected' : '' %>>Off — users may log in from any computer or phone</option>
+<option value="ON" <%= s.device_check === 'ON' ? 'selected' : '' %>>On — only from computers the admin has approved</option></select>
+<div class="text-muted mt-1">Each user can also be set to <i>always</i> or <i>never</i> need an approved computer (Users → the user). Switching this on approves the computer you are using now, for you.</div></div>
+<div class="col-6"><label class="form-label">Log out after no activity (minutes)</label><input class="form-control form-control-sm" name="idle_minutes" value="<%= s.idle_minutes %>" inputmode="numeric"></div>
+<div class="col-6"><label class="form-label">Lock login after wrong passwords</label><input class="form-control form-control-sm" name="lock_attempts" value="<%= s.lock_attempts %>" inputmode="numeric"></div>
+<div class="col-6"><label class="form-label">Lock for (minutes)</label><input class="form-control form-control-sm" name="lock_minutes" value="<%= s.lock_minutes %>" inputmode="numeric"></div>
+<div class="col-12"><button class="btn btn-sm btn-primary">Save</button></div></form>
+<hr><div class="text-muted">A website can’t read a computer’s hardware number, so the ERP gives each browser on each computer its own secret key the first time someone logs in. Clearing that browser’s cookies, or using another browser on the same computer, counts as a new device and needs approval again.</div>
+<div class="text-muted mt-2">Locked yourself out? On the server run <code>node scripts/security-reset.js &lt;username&gt;</code> (Docker: <code>docker compose exec erp node scripts/security-reset.js admin</code>).</div>
+</div></div></div>
+<div class="col-xl-8">
+<% const pending = devices.filter(d => d.status !== 'REVOKED' && d.users.some(u => u.status === 'PENDING')); %>
+<div class="card mb-3"><div class="card-header">Waiting for approval — <%= pending.length %></div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle"><thead><tr><th>Ref</th><th>Computer</th><th>Asked by</th><th>Name it, then approve</th><th></th></tr></thead><tbody>
+<% pending.forEach(d => { d.users.filter(u => u.status === 'PENDING').forEach(u => { %><tr><td class="fw-bold">D-<%= d.id %></td><td><%= d.name %><div class="text-muted">IP <%= d.last_ip || d.first_ip %> · <%= d.created_at %></div></td><td><%= u.name %><div class="text-muted"><%= u.requested_at %></div></td>
+<td><form method="post" action="/users/devices/<%= d.id %>/approve" class="d-flex gap-1 flex-wrap"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="user_id" value="<%= u.user_id %>">
+<input class="form-control form-control-sm" style="width:190px" name="name" value="<%= d.status === 'APPROVED' ? d.name : '' %>" placeholder="e.g. Mumbai billing desk PC">
+<button class="btn btn-sm btn-success">Approve for <%= u.name.split(' ')[0] %></button><button class="btn btn-sm btn-outline-success" name="all_users" value="1">For everyone on it</button></form></td>
+<td><form method="post" action="/users/devices/<%= d.id %>/reject"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="user_id" value="<%= u.user_id %>"><button class="btn btn-sm btn-link text-danger p-0">Refuse</button></form></td></tr><% }) }) %>
+<% if (!pending.length) { %><tr><td colspan="5" class="text-muted text-center py-3">No requests.</td></tr><% } %></tbody></table></div></div>
+<div class="card mb-3"><div class="card-header">Approved and blocked computers</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle"><thead><tr><th>Ref</th><th>Name</th><th>Who may use it</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>
+<% devices.filter(d => d.status !== 'PENDING').forEach(d => { %><tr class="<%= d.status === 'REVOKED' ? 'table-secondary' : '' %>"><td class="fw-bold">D-<%= d.id %><%= me === d.id ? ' (this one)' : '' %></td>
+<td><form method="post" action="/users/devices/<%= d.id %>/rename" class="d-flex gap-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="name" value="<%= d.name || '' %>" style="width:200px"><button class="btn btn-sm btn-link p-0">Save</button></form></td>
+<td><%= d.all_users ? 'Everyone' : d.users.filter(u => u.status === 'APPROVED').map(u => u.name).join(', ') || '—' %></td>
+<td><%= d.last_seen_at || '—' %><div class="text-muted"><%= d.last_user || '' %><%= d.last_ip ? ' · ' + d.last_ip : '' %></div></td>
+<td><%= d.status === 'APPROVED' ? 'Approved' : 'Blocked' %><div class="text-muted"><%= d.status === 'REVOKED' ? d.revoke_reason : (d.approved_name ? 'by ' + d.approved_name : '') %></div></td>
+<td><% if (d.status === 'APPROVED') { %><form method="post" action="/users/devices/<%= d.id %>/revoke" class="d-flex gap-1" data-confirm="Block D-<%= d.id %>? Anyone using it is logged out."><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="reason" placeholder="Reason" style="width:130px"><button class="btn btn-sm btn-outline-danger">Block</button></form>
+<% } else { %><form method="post" action="/users/devices/<%= d.id %>/approve"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="all_users" value="<%= d.all_users ? 1 : '' %>"><input type="hidden" name="user_id" value="<%= (d.users.find(u => u.status === 'APPROVED') || {}).user_id || '' %>"><button class="btn btn-sm btn-link p-0">Allow again</button></form><% } %></td></tr><% }) %>
+<% if (!devices.some(d => d.status !== 'PENDING')) { %><tr><td colspan="6" class="text-muted text-center py-3">None yet.</td></tr><% } %></tbody></table></div></div>
+<div class="card"><div class="card-header">Recent login attempts</div><div class="table-responsive" style="max-height:320px"><table class="table table-sm mb-0 small"><thead><tr><th>When</th><th>User name</th><th>IP</th><th>Computer</th><th>Result</th></tr></thead><tbody>
+<% const R = { WRONG_PASSWORD: 'Wrong password', UNKNOWN_USER: 'No such user', LOCKED: 'Login locked', DEVICE_NOT_APPROVED: 'Computer not approved', DEVICE_BLOCKED: 'Computer blocked', OTP_SENT: 'Password OK, code sent', OTP_NOT_SENT: 'Code could not be sent', OTP_WRONG: 'Wrong code', OTP_FAILED: 'Code expired / too many wrong', OTP_OK: 'Logged in with code' }; attempts.forEach(a => { %><tr class="<%= a.ok ? '' : 'table-warning' %>"><td class="text-nowrap"><%= a.at %></td><td><%= a.username %></td><td><%= a.ip %></td><td><%= a.device_id ? 'D-' + a.device_id + ' ' + (a.device_name || '') : '' %></td><td><%= a.ok ? (R[a.reason] || 'Logged in') : (R[a.reason] || a.reason) %></td></tr><% }) %>
+<% if (!attempts.length) { %><tr><td colspan="5" class="text-muted">None.</td></tr><% } %></tbody></table></div></div>
+</div></div>
+<%- include('../partials/footer') %>
