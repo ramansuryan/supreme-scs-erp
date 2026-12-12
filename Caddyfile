@@ -1,4 +1,0 @@
-supremeerp.tech {
-    encode gzip
-    reverse_proxy erp:3000
-}

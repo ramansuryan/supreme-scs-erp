@@ -2,6 +2,13 @@ services:
   erp:
     build: .
     restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.supremeerp.rule: "Host(`supremeerp.tech`)"
+      traefik.http.routers.supremeerp.entrypoints: "websecure"
+      traefik.http.routers.supremeerp.tls: "true"
+      traefik.http.routers.supremeerp.tls.certresolver: "letsencrypt"
+      traefik.http.services.supremeerp.loadbalancer.server.port: "3000"
     environment:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
@@ -9,19 +16,5 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
     volumes:
       - erp-data:/data
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - erp
 volumes:
   erp-data:
-  caddy-data:
-  caddy-config:

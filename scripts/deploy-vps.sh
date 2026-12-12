@@ -35,6 +35,5 @@ if [ ! -f .env ]; then
   chmod 600 .env
 fi
 
-docker compose pull caddy
 docker compose up -d --build
 docker compose ps
