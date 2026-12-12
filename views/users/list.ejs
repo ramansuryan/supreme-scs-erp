@@ -1,12 +1,14 @@
 <%- include('../partials/header') %>
-<div class="page-head"><h1>Users</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/users/roles">Roles & rights</a><a class="btn btn-sm btn-primary" href="/users/new"><i class="bi bi-plus"></i> Add user</a></div></div>
+<div class="page-head"><h1>Users</h1><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/users/security"><i class="bi bi-pc-display"></i> Devices &amp; login security<% if (pendingDevices) { %> <span class="badge text-bg-danger"><%= pendingDevices %></span><% } %></a><a class="btn btn-sm btn-outline-secondary" href="/users/roles">Roles & rights</a><a class="btn btn-sm btn-primary" href="/users/new"><i class="bi bi-plus"></i> Add user</a></div></div>
 <div class="row g-3">
 <div class="col-12"><div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
 <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Branch</th><th>Last login</th><th>Status</th></tr></thead>
 <tbody><% rows.forEach(r => { %><tr>
   <td><a href="/users/<%= r.id %>"><%= r.username %></a></td><td><%= r.name %></td><td><%= h.ROLES[r.role]?.label || r.role %></td>
   <td><%= r.branch_name %></td><td><%= r.last_login || '—' %></td>
-  <td><span class="badge <%= r.active ? 'text-bg-success' : 'text-bg-secondary' %>"><%= r.active ? 'Active' : 'Inactive' %></span></td>
+  <td><span class="badge <%= r.active ? 'text-bg-success' : 'text-bg-secondary' %>"><%= r.active ? 'Active' : 'Inactive' %></span>
+  <% if (r.locked_until && r.locked_until > h.nowLocal()) { %> <form method="post" action="/users/<%= r.id %>/unlock" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><span class="badge text-bg-danger">Locked</span> <button class="btn btn-link btn-sm p-0">Unlock</button></form><% } %>
+  <% if (r.device_check === 'ON') { %> <span class="badge text-bg-light border">Approved devices only</span><% } else if (r.device_check === 'OFF') { %> <span class="badge text-bg-light border">Any device</span><% } %></td>
 </tr><% }) %></tbody></table></div></div></div>
 </div>
 <%- include('../partials/footer') %>

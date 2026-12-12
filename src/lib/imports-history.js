@@ -310,7 +310,7 @@ imp.register('lhc_history', {
       const id = db.prepare(`INSERT INTO lhcs (lhc_no, lhc_date, vendor_id, vehicle_id, from_branch_id, to_branch_id, hire_amount, loading_charges, other_charges, detention, deductions, tds_rate, tds_amount, tds_section,
           net_payable, advance_amount, advance_paid, balance_paid, status, remarks, cancelled, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(d.lhc_no, d.lhc_date, d.vendor_id, d.vehicle_id, d.from_branch_id, d.to_branch_id, d.hire_amount, d.loading_charges || 0, d.other_charges || 0, d.detention || 0, d.deductions || 0,
-          d.tds_rate, d.tds_amount, d.tds_section, d.net, adv, 0, 0, 'OPEN', d.remarks || 'Imported from old software', d.cancelled ? 1 : 0, uid).lastInsertRowid;
+          d.tds_rate, d.tds_amount, d.tds_section, d.net, adv, adv, bal, st, d.remarks || 'Imported from old software', d.cancelled ? 1 : 0, uid).lastInsertRowid;
       acc.postLHC(id);
       [['ADVANCE', adv, d.adv_date, d.adv_mode, d.adv_ref, d.adv_acc], ['BALANCE', bal, d.bal_date, d.bal_mode, d.bal_ref, d.bal_acc]].forEach(([type, amt, date, mode, ref, accId]) => {
         if (amt <= 0) return;
@@ -318,9 +318,7 @@ imp.register('lhc_history', {
         const pid = db.prepare(`INSERT INTO lhc_payments (voucher_no, lhc_id, pay_type, pay_date, amount, mode, ref_no, remarks, created_by, account_id) VALUES (?,?,?,?,?,?,?,?,?,?)`)
           .run(h.nextDocNo(type === 'ADVANCE' ? 'ATH' : 'BTH', d.from_branch_id, date), id, type, date, amt, m, ref || null, 'Imported from old software', uid, accId || acc.defaultReceiptAccount(m, d.from_branch_id)).lastInsertRowid;
         acc.postLHCPayment(pid);
-        db.prepare(`UPDATE lhcs SET ${type === 'ADVANCE' ? 'advance_paid' : 'balance_paid'} = ? WHERE id = ?`).run(amt, id);
       });
-      db.prepare('UPDATE lhcs SET status = ? WHERE id = ?').run(st, id);
       n++;
     });
     return { added: n, updated: 0 };

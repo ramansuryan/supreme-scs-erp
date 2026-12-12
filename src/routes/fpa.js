@@ -8,24 +8,37 @@ const controls = require('../lib/controls');
 const { requirePerm, userError } = require('../lib/auth');
 
 router.use(requirePerm('lhc', 'lhc_pay'));
+if (!db.prepare('PRAGMA table_info(fpas)').all().some((c) => c.name === 'lhc_type')) db.exec("ALTER TABLE fpas ADD COLUMN lhc_type TEXT NOT NULL DEFAULT 'BALANCE'");
 
-const lhcRow = `SELECT l.*, v.number AS vehicle_no, fb.code AS from_code, tb.code AS to_code, m.manifest_no, m.status AS manifest_status,
+const lhcRow = `SELECT l.*, v.number AS vehicle_no, fb.code AS from_code, tb.code AS to_code, fb.name AS from_name, tb.name AS to_name, m.manifest_no, m.status AS manifest_status,
+  (SELECT COALESCE(SUM(g.actual_weight),0) FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = l.manifest_id) AS gross_wt,
+  (SELECT COALESCE(SUM(g.charged_weight),0) FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = l.manifest_id) AS charge_wt,
   (SELECT COUNT(*) FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = l.manifest_id AND mi.received = 1) AS grs,
   (SELECT COUNT(*) FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = l.manifest_id AND mi.received = 1 AND g.pod_status = 'RECEIVED') AS pods
   FROM lhcs l LEFT JOIN vehicles v ON v.id = l.vehicle_id LEFT JOIN branches fb ON fb.id = l.from_branch_id LEFT JOIN branches tb ON tb.id = l.to_branch_id LEFT JOIN manifests m ON m.id = l.manifest_id`;
 const outstanding = (l) => h.r2(l.net_payable - l.advance_paid - l.balance_paid);
-// Payable now: not cancelled, something outstanding, vehicle arrived (or no manifest), not already in an open FPA
-function eligible(vendorId, podOnly) {
-  return db.prepare(`${lhcRow} WHERE l.vendor_id = ? AND l.cancelled = 0 AND l.net_payable - l.advance_paid - l.balance_paid > 0.005
-      AND l.balance_paid < 0.005 AND NOT EXISTS (SELECT 1 FROM lhc_payments p WHERE p.lhc_id = l.id AND p.pay_type = 'BALANCE')
-      AND COALESCE(json_extract(l.details_json, '$.lhc_not_for_payment'), 0) = 0
-      AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(l.details_json, '{}'), '$.balance_payable') bp
-        WHERE CAST(json_extract(bp.value, '$.branch_id') AS INTEGER) > 0 AND CAST(json_extract(bp.value, '$.amount') AS REAL) > 0)
-      AND (l.manifest_id IS NULL OR m.status = 'ARRIVED')
-      AND l.id NOT IN (SELECT x.lhc_id FROM fpa_lines x JOIN fpas f ON f.id = x.fpa_id WHERE f.status IN ('DRAFT','APPROVED'))
-    ORDER BY l.lhc_date, l.id`).all(vendorId)
-    .map((l) => ({ ...l, outstanding: outstanding(l), podsOk: !l.manifest_id || (l.grs > 0 && l.pods >= l.grs) }))
+// Payable now. BALANCE (default): something outstanding, vehicle arrived (or no manifest), balance not paid.
+// ADVANCE: agreed advance not yet paid (vehicle need not have arrived). Neither: held from accounts or already in an open FPA.
+const OPEN_FPA = `l.id NOT IN (SELECT x.lhc_id FROM fpa_lines x JOIN fpas f ON f.id = x.fpa_id WHERE f.status IN ('DRAFT','APPROVED'))`;
+function eligible(vendorId, podOnly, f = {}) {
+  const w = ['l.vendor_id = ?', 'l.cancelled = 0', 'l.acc_hold = 0', OPEN_FPA]; const p = [vendorId];
+  if (f.type === 'ADVANCE') w.push('l.advance_amount - l.advance_paid > 0.005', 'l.advance_paid < 0.005', 'l.balance_paid < 0.005', `NOT EXISTS (SELECT 1 FROM lhc_payments p WHERE p.lhc_id = l.id)`);
+  else w.push('l.net_payable - l.advance_paid - l.balance_paid > 0.005', 'l.balance_paid < 0.005', `NOT EXISTS (SELECT 1 FROM lhc_payments p WHERE p.lhc_id = l.id AND p.pay_type = 'BALANCE')`, `(l.manifest_id IS NULL OR m.status = 'ARRIVED')`);
+  if (f.branchId && !f.allBranches) { w.push('l.from_branch_id = ?'); p.push(f.branchId); }
+  if (f.from && f.to) { w.push('l.lhc_date BETWEEN ? AND ?'); p.push(f.from, f.to); }
+  if (f.vehicle) { w.push(`REPLACE(UPPER(v.number),' ','') LIKE ?`); p.push('%' + f.vehicle.replace(/[\s-]/g, '') + '%'); }
+  return db.prepare(`${lhcRow} WHERE ${w.join(' AND ')} ORDER BY l.lhc_date, l.id`).all(...p)
+    .map((l) => ({ ...l, outstanding: outstanding(l), lhc_amount: h.r2(l.hire_amount + l.loading_charges + l.other_charges + l.detention - l.deductions),
+      payable: f.type === 'ADVANCE' ? h.r2(l.advance_amount - l.advance_paid) : outstanding(l), podsOk: !l.manifest_id || (l.grs > 0 && l.pods >= l.grs) }))
     .filter((l) => !podOnly || l.podsOk);
+}
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const fyStart = () => { const t = h.today(); const y = Number(t.slice(0, 4)); return `${Number(t.slice(5, 7)) >= 4 ? y : y - 1}-04-01`; };
+// Entry-tab filters (as in GreenTrans: LHC type, branch / ALL, vendor, period, vehicle)
+function filtersOf(q, req) {
+  return { type: q.lhc_type === 'ADVANCE' ? 'ADVANCE' : 'BALANCE', vendorId: Number(q.vendor_id) || 0, allBranches: q.all_branches === '1',
+    branchId: q.branch_id === undefined ? req.session.branchId : Number(q.branch_id) || 0, from: isDate(q.from) ? q.from : fyStart(), to: isDate(q.to) ? q.to : h.today(),
+    vehicle: String(q.vehicle || '').trim().toUpperCase(), podOnly: q.pod_only === '1', fpaDate: isDate(q.fpa_date) ? q.fpa_date : h.today() };
 }
 // Net payable for an LHC if an extra deduction is made (TDS is recomputed on the reduced amount)
 function afterDeduction(l, d) {
@@ -46,38 +59,68 @@ function load(id) {
 }
 const statusOf = (l) => (l.cancelled ? 'CANCELLED' : (l.advance_paid + l.balance_paid >= l.net_payable - 0.005 && l.net_payable > 0 ? 'PAID' : (l.advance_paid > 0 ? 'ADVANCE_PAID' : 'OPEN')));
 
-// ---------- List + who is waiting for payment ----------
+// ---------- List (Search tab) + who is waiting for payment ----------
+const searchRows = (w, p) => db.prepare(`SELECT f.*, v.name AS vendor_name, b.name AS branch_name, (SELECT COUNT(*) FROM fpa_lines x WHERE x.fpa_id = f.id) n,
+    (SELECT GROUP_CONCAT(l.lhc_no, ', ') FROM fpa_lines x JOIN lhcs l ON l.id = x.lhc_id WHERE x.fpa_id = f.id) lhc_nos
+  FROM fpas f JOIN vendors v ON v.id = f.vendor_id LEFT JOIN branches b ON b.id = f.branch_id WHERE ${w.join(' AND ')} ORDER BY f.fpa_date DESC, f.id DESC LIMIT 1000`).all(...p);
 router.get('/', (req, res) => {
-  const status = ['DRAFT', 'APPROVED', 'PAID', 'CANCELLED'].includes(req.query.status) ? req.query.status : '';
-  const rows = db.prepare(`SELECT f.*, v.name AS vendor_name, (SELECT COUNT(*) FROM fpa_lines x WHERE x.fpa_id = f.id) n FROM fpas f JOIN vendors v ON v.id = f.vendor_id
-    ${status ? 'WHERE f.status = ?' : ''} ORDER BY f.id DESC LIMIT 300`).all(...(status ? [status] : []));
+  const q = req.query; const status = ['DRAFT', 'APPROVED', 'PAID', 'CANCELLED'].includes(q.status) ? q.status : '';
+  const s = { status, no: String(q.no || '').trim(), vendor_id: Number(q.vendor_id) || 0, branch_id: Number(q.branch_id) || 0, lhc_type: ['ADVANCE', 'BALANCE'].includes(q.lhc_type) ? q.lhc_type : '',
+    from: isDate(q.from) ? q.from : h.today(), to: isDate(q.to) ? q.to : h.today(), utr: String(q.utr || '').trim() };
+  if (s.no || s.utr) { if (!isDate(q.from)) s.from = ''; if (!isDate(q.to)) s.to = ''; } // looking up a number: any date
+  const w = ['1=1']; const p = [];
+  if (s.branch_id) { w.push('f.branch_id = ?'); p.push(s.branch_id); }
+  if (status) { w.push('f.status = ?'); p.push(status); }
+  if (s.no) { w.push('f.fpa_no LIKE ?'); p.push('%' + s.no + '%'); }
+  if (s.vendor_id) { w.push('f.vendor_id = ?'); p.push(s.vendor_id); }
+  if (s.lhc_type) { w.push("COALESCE(f.lhc_type, 'BALANCE') = ?"); p.push(s.lhc_type); }
+  if (s.from) { w.push('f.fpa_date >= ?'); p.push(s.from); } if (s.to) { w.push('f.fpa_date <= ?'); p.push(s.to); }
+  if (s.utr) { w.push('f.utr LIKE ?'); p.push('%' + s.utr + '%'); }
+  const rows = searchRows(w, p);
+  if (q.format === 'xlsx') {
+    return require('../lib/xlsx-export').sendXlsx(res, 'FPA-list', { title: 'Freight Payment Advice', subtitle: s.from || s.to ? `${s.from ? h.fmtDate(s.from) : ''} to ${s.to ? h.fmtDate(s.to) : ''}` : '',
+      columns: [{ header: 'S#', key: 'sno', width: 6 }, { header: 'FPA #', key: 'fpa_no', width: 22 }, { header: 'FPA Date', key: 'fpa_date', type: 'date', width: 12 }, { header: 'LHC Type', key: 'type', width: 10 },
+        { header: 'Branch Name', key: 'branch_name', width: 22 }, { header: 'Vendor Name', key: 'vendor_name', width: 30 }, { header: 'LHC Nos', key: 'lhc_nos', width: 30 }, { header: 'No of LHC', key: 'n', width: 9 },
+        { header: 'Amount', key: 'net_amount', type: 'money', width: 14 }, { header: 'Status', key: 'status', width: 12 }, { header: 'UTR', key: 'utr', width: 18 }],
+      rows: rows.map((r, i) => ({ ...r, sno: i + 1, type: r.lhc_type === 'ADVANCE' ? 'Advance' : 'Balance' })) });
+  }
   const waiting = db.prepare(`SELECT v.id, v.name, v.pan, v.bank_ac, COUNT(l.id) n, SUM(l.net_payable - l.advance_paid - l.balance_paid) amt, MIN(l.lhc_date) oldest
     FROM lhcs l JOIN vendors v ON v.id = l.vendor_id LEFT JOIN manifests m ON m.id = l.manifest_id
-    WHERE l.cancelled = 0 AND l.net_payable - l.advance_paid - l.balance_paid > 0.005 AND l.balance_paid < 0.005
-      AND COALESCE(json_extract(l.details_json, '$.lhc_not_for_payment'), 0) = 0 AND (l.manifest_id IS NULL OR m.status = 'ARRIVED')
-      AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(l.details_json, '{}'), '$.balance_payable') bp
-        WHERE CAST(json_extract(bp.value, '$.branch_id') AS INTEGER) > 0 AND CAST(json_extract(bp.value, '$.amount') AS REAL) > 0)
+    WHERE l.cancelled = 0 AND l.acc_hold = 0 AND l.net_payable - l.advance_paid - l.balance_paid > 0.005 AND l.balance_paid < 0.005 AND (l.manifest_id IS NULL OR m.status = 'ARRIVED')
       AND l.id NOT IN (SELECT x.lhc_id FROM fpa_lines x JOIN fpas f ON f.id = x.fpa_id WHERE f.status IN ('DRAFT','APPROVED'))
     GROUP BY v.id ORDER BY amt DESC`).all();
-  res.render('fpa/list', { title: 'Freight Payment Advice (FPA)', rows, status, waiting });
+  res.render('fpa/list', { title: 'Freight Payment Advice (FPA)', rows, status, waiting, s, qs: new URLSearchParams(Object.entries(s).filter(([, v]) => v)).toString(), branches: db.prepare('SELECT id, name FROM branches WHERE active = 1 ORDER BY name').all(), vendors: db.prepare('SELECT id, name FROM vendors WHERE active = 1 ORDER BY name').all() });
 });
 
 // ---------- Prepare ----------
 router.get('/new', (req, res) => {
-  const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(Number(req.query.vendor_id) || 0);
-  const podOnly = req.query.pod_only === '1';
-  res.render('fpa/new', { title: 'Prepare FPA', vendor, podOnly, lhcs: vendor ? eligible(vendor.id, podOnly) : [], today: h.today(),
+  const f = filtersOf(req.query, req);
+  const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(f.vendorId);
+  const shown = !!vendor && (f.allBranches || !!f.branchId);
+  res.render('fpa/new', { title: 'Freight Payment Advice — Entry', vendor, f, podOnly: f.podOnly, lhcs: shown ? eligible(vendor.id, f.podOnly, f) : [], shown, today: h.today(),
+    branches: db.prepare('SELECT id, name FROM branches WHERE active = 1 ORDER BY name').all(),
     vendors: db.prepare('SELECT id, name FROM vendors WHERE active = 1 ORDER BY name').all(), error: null });
+});
+router.get('/new.xlsx', async (req, res) => {
+  const f = filtersOf(req.query, req); const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(f.vendorId);
+  if (!vendor) throw userError('Choose the vendor and press Show LHC first.');
+  const rows = eligible(vendor.id, f.podOnly, f).map((l, i) => ({ ...l, sno: i + 1, vehicle: l.vehicle_no || '', branch: l.from_name || '', to_station: l.to_name || '' }));
+  await require('../lib/xlsx-export').sendXlsx(res, `FPA-${f.type.toLowerCase()}-LHCs`, { title: `${f.type === 'ADVANCE' ? 'Advance' : 'Balance'} payable — ${vendor.name}`, subtitle: `${h.fmtDate(f.from)} to ${h.fmtDate(f.to)}`,
+    columns: [{ header: 'S#', key: 'sno', width: 6 }, { header: 'LHC #', key: 'lhc_no', width: 20 }, { header: 'LHC Date', key: 'lhc_date', type: 'date', width: 12 }, { header: 'Branch', key: 'branch', width: 20 },
+      { header: 'To Station', key: 'to_station', width: 20 }, { header: 'Vehicle Number', key: 'vehicle', width: 15 }, { header: 'Gross Wt', key: 'gross_wt', width: 11 }, { header: 'Charge Wt', key: 'charge_wt', width: 11 },
+      { header: 'LHC Amount', key: 'lhc_amount', type: 'money', width: 14 }, { header: f.type === 'ADVANCE' ? 'Advance payable' : 'Balance payable', key: 'payable', type: 'money', width: 16 }], rows });
 });
 router.post('/new', (req, res) => {
   const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(Number(req.body.vendor_id) || 0);
   if (!vendor) throw userError('Choose the lorry owner / broker.');
   const ids = [].concat(req.body.lhc_ids || []).map(Number).filter(Boolean);
   if (!ids.length) throw userError('Select at least one lorry hire challan.');
-  const pool = new Map(eligible(vendor.id, false).map((l) => [l.id, l]));
+  const type = req.body.lhc_type === 'ADVANCE' ? 'ADVANCE' : 'BALANCE';
+  const pool = new Map(eligible(vendor.id, false, { type }).map((l) => [l.id, l]));
   const lines = ids.map((id) => {
     const l = pool.get(id);
     if (!l) throw userError('A selected challan is no longer payable (already paid, in another FPA, or vehicle not arrived). Refresh and try again.');
+    if (type === 'ADVANCE') { if (h.num(req.body['ded_' + id]) > 0) throw userError(`${l.lhc_no}: deductions are made on the balance, not the advance.`); return { lhc_id: id, outstanding: l.outstanding, deduction: 0, deduction_reason: null, amount: l.payable }; }
     const d = h.r2(h.num(req.body['ded_' + id]));
     const reason = (req.body['why_' + id] || '').trim();
     if (d < 0) throw userError('Deductions cannot be negative.');
@@ -92,17 +135,52 @@ router.post('/new', (req, res) => {
   const id = db.transaction(() => {
     const no = h.nextDocNo('FPA', req.session.branchId, date);
     const tot = (k) => h.r2(lines.reduce((s, x) => s + x[k], 0));
-    const r = db.prepare(`INSERT INTO fpas(fpa_no, fpa_date, vendor_id, branch_id, outstanding, deduction, net_amount, remarks, prepared_by) VALUES (?,?,?,?,?,?,?,?,?)`)
-      .run(no, date, vendor.id, req.session.branchId, tot('outstanding'), tot('deduction'), tot('amount'), (req.body.remarks || '').trim() || null, req.session.user.id);
+    const r = db.prepare(`INSERT INTO fpas(fpa_no, fpa_date, vendor_id, branch_id, outstanding, deduction, net_amount, remarks, prepared_by, lhc_type) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(no, date, vendor.id, req.session.branchId, tot('outstanding'), tot('deduction'), tot('amount'), (req.body.remarks || '').trim() || null, req.session.user.id, type);
     const ins = db.prepare('INSERT INTO fpa_lines(fpa_id, lhc_id, outstanding, deduction, deduction_reason, amount) VALUES (?,?,?,?,?,?)');
     lines.forEach((x) => ins.run(r.lastInsertRowid, x.lhc_id, x.outstanding, x.deduction, x.deduction_reason, x.amount));
     h.audit(req, 'CREATE', 'fpas', r.lastInsertRowid, { no, vendor: vendor.id, amount: tot('amount') });
     return r.lastInsertRowid;
   })();
-  req.flash('success', 'FPA prepared. It now needs approval by accounts.');
+  req.flash('success', `${type === 'ADVANCE' ? 'Advance' : 'Balance'} FPA prepared. It now needs approval by accounts.`);
   res.redirect('/fpa/' + id);
 });
 
+// ---------- Edit (only while waiting for approval): date, remarks, deductions; take challans out ----------
+router.get('/:id/edit', requirePerm('fpa_change'), (req, res) => {
+  const f = load(req.params.id);
+  if (f.status !== 'DRAFT') throw userError('Only an FPA waiting for approval can be edited. Cancel an approved FPA and prepare a new one.');
+  res.render('fpa/edit', { title: 'Edit FPA', f });
+});
+router.post('/:id/edit', requirePerm('fpa_change'), (req, res) => {
+  const f = load(req.params.id);
+  if (f.status !== 'DRAFT') throw userError('Only an FPA waiting for approval can be edited.');
+  const keep = new Set([].concat(req.body.keep || []).map(Number));
+  if (!keep.size) throw userError('Keep at least one challan, or cancel the FPA instead.');
+  const date = isDate(req.body.fpa_date) ? req.body.fpa_date : f.fpa_date;
+  db.transaction(() => {
+    let out = 0; let ded = 0; let net = 0;
+    f.lines.forEach((x) => {
+      if (!keep.has(x.lhc_id)) { db.prepare('DELETE FROM fpa_lines WHERE fpa_id = ? AND lhc_id = ?').run(f.id, x.lhc_id); return; }
+      const l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(x.lhc_id);
+      let d = 0; let why = null; let amount = x.amount;
+      if (f.lhc_type !== 'ADVANCE') {
+        d = h.r2(h.num(req.body['ded_' + x.lhc_id])); why = (req.body['why_' + x.lhc_id] || '').trim() || null;
+        if (d < 0) throw userError('Deductions cannot be negative.');
+        if (d > 0 && !why) throw userError(`${l.lhc_no}: give the reason for the deduction.`);
+        if (d > 0 && l.balance_paid > 0) throw userError(`${l.lhc_no}: balance payment has started, so no deduction can be made.`);
+        amount = h.r2(afterDeduction(l, d).net - l.advance_paid - l.balance_paid);
+        if (amount < 0) throw userError(`${l.lhc_no}: the deduction is more than what is still payable.`);
+      }
+      db.prepare('UPDATE fpa_lines SET deduction = ?, deduction_reason = ?, amount = ? WHERE fpa_id = ? AND lhc_id = ?').run(d, why, amount, f.id, x.lhc_id);
+      out += x.outstanding; ded += d; net += amount;
+    });
+    db.prepare('UPDATE fpas SET fpa_date = ?, remarks = ?, outstanding = ?, deduction = ?, net_amount = ? WHERE id = ?').run(date, (req.body.remarks || '').trim() || null, h.r2(out), h.r2(ded), h.r2(net), f.id);
+    h.audit(req, 'EDIT', 'fpas', f.id, { kept: keep.size, removed: f.lines.length - keep.size });
+  })();
+  req.flash('success', `${f.fpa_no} updated.`);
+  res.redirect('/fpa/' + f.id);
+});
 router.get('/:id', (req, res) => res.render('fpa/view', { title: 'FPA', f: load(req.params.id), today: h.today(), banks: acc.cashBankAccounts().filter((a) => a.kind === 'BANK') }));
 router.get('/:id/print', (req, res) => res.render('fpa/print', { title: 'FPA', f: load(req.params.id) }));
 
@@ -124,7 +202,8 @@ router.post('/:id/approve', requirePerm('lhc_pay'), (req, res) => {
         acc.postLHC(l.id);
       }
       const now = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(l.id);
-      const amount = outstanding(now);
+      const amount = f.lhc_type === 'ADVANCE' ? h.r2(Math.min(now.advance_amount - now.advance_paid, outstanding(now))) : outstanding(now);
+      if (f.lhc_type === 'ADVANCE' && (now.balance_paid > 0.005 || now.advance_paid > 0.005)) throw userError(`${l.lhc_no}: advance or balance has already been paid. Cancel this FPA and prepare a new one.`);
       if (amount < -0.005) throw userError(`${l.lhc_no}: more has been paid than is payable.`);
       db.prepare('UPDATE fpa_lines SET amount = ?, applied = 1 WHERE fpa_id = ? AND lhc_id = ?').run(amount, f.id, l.id);
       db.prepare('UPDATE lhcs SET status = ? WHERE id = ?').run(statusOf(now), l.id);
@@ -168,7 +247,7 @@ router.post('/:id/pay', requirePerm('lhc_pay'), (req, res) => {
     });
     if (total <= 0) throw userError('Nothing is left to pay on these challans.');
     const vid = acc.createVoucher({ vtype: 'PAYMENT', vdate: date, branch_id: bank.branch_id || f.branch_id, source: 'FPA', source_id: f.id, user_id: req.session.user.id, ref_no: utr || f.fpa_no,
-      narration: `Lorry hire paid to ${f.vendor_name} through ${f.fpa_no} (${f.lines.length} challans) by ${mode} ${utr}`.trim(),
+      narration: `Lorry hire ${f.lhc_type === 'ADVANCE' ? 'advance' : 'balance'} paid to ${f.vendor_name} through ${f.fpa_no} (${f.lines.length} challans) by ${mode} ${utr}`.trim(),
       lines: [{ account_id: acc.vendorAccount(f.vendor_id), dr: total }, { account_id: bank.id, cr: total }] });
     db.prepare(`UPDATE fpas SET status = 'PAID', paid_on = ?, bank_account_id = ?, mode = ?, utr = ?, voucher_id = ?, paid_by = ?, net_amount = ? WHERE id = ?`)
       .run(date, bank.id, mode, utr || null, vid, req.session.user.id, total, f.id);
@@ -179,10 +258,9 @@ router.post('/:id/pay', requirePerm('lhc_pay'), (req, res) => {
 });
 
 // ---------- Cancel (before payment): deductions applied at approval are reversed ----------
-router.post('/:id/cancel', (req, res) => {
+router.post('/:id/cancel', requirePerm('fpa_change'), (req, res) => {
   const f = load(req.params.id);
   if (!['DRAFT', 'APPROVED'].includes(f.status)) throw userError('A paid or cancelled FPA cannot be cancelled.');
-  if (f.status === 'APPROVED' && !h.can(req.session.user, 'lhc_pay')) throw userError('Only accounts can cancel an approved FPA.', 403);
   db.transaction(() => {
     for (const x of f.lines.filter((y) => y.applied && y.deduction > 0)) {
       const l = db.prepare('SELECT * FROM lhcs WHERE id = ?').get(x.lhc_id);

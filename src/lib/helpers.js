@@ -8,6 +8,8 @@ function today() {
   const off = d.getTimezoneOffset() * 60000;
   return new Date(d - off).toISOString().slice(0, 10);
 }
+// Local date-time as SQLite's datetime('now','localtime') writes it
+const nowLocal = () => db.prepare("SELECT datetime('now','localtime') n").get().n;
 function fyOf(dateStr) {
   const d = new Date((dateStr || today()) + 'T00:00:00');
   const y = d.getFullYear();
@@ -126,6 +128,7 @@ function toCSV(columns, rows) {
 function token() { return crypto.randomBytes(24).toString('hex'); }
 
 module.exports = {
+  nowLocal,
   today, fyOf, fyLabel, addDays, daysBetween, fmtDate, nextDocNo, r2, money, num, amountInWords,
   ROLES, roleLabel, can, allBranches, audit, grEvent, toCSV, token,
 };

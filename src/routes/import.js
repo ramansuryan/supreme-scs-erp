@@ -6,6 +6,7 @@ const db = require('../db');
 const h = require('../lib/helpers');
 const imp = require('../lib/imports');
 require('../lib/imports-history');
+const gt = require('../lib/gt-import');
 const { requirePerm, userError } = require('../lib/auth');
 
 router.use(requirePerm('import'));
@@ -25,13 +26,15 @@ router.get('/', (req, res) => {
   n.receipt_history = db.prepare('SELECT COUNT(*) c FROM money_receipts').get().c;
   n.lhc_history = db.prepare('SELECT COUNT(*) c FROM lhcs WHERE is_opening = 0').get().c;
   n.vendor_bills = db.prepare('SELECT COUNT(*) c FROM expenses').get().c;
+  n.gt_gr_register = db.prepare('SELECT COUNT(*) c FROM grs WHERE gt_import = 1').get().c;
   n.cashbook = db.prepare(`SELECT COUNT(*) c FROM vouchers WHERE source = 'MANUAL' AND vtype != 'JOURNAL'`).get().c;
   n.vouchers = db.prepare(`SELECT COUNT(*) c FROM vouchers WHERE source = 'MANUAL' AND vtype = 'JOURNAL'`).get().c;
   const batches = db.prepare('SELECT b.*, u.name AS user_name FROM import_batches b LEFT JOIN users u ON u.id = b.created_by ORDER BY b.id DESC LIMIT 20').all();
-  res.render('import/index', { title: 'Import data', T: imp.T, SECTIONS: imp.SECTIONS, n, batches });
+  res.render('import/index', { title: 'Import data', T: imp.T, SECTIONS: imp.SECTIONS, n, batches, held: gt.heldCounts() });
 });
 router.get('/template/:kind.:ext', async (req, res) => {
-  const kind = kindOf(req.params.kind); const [head, sample] = imp.template(kind);
+  const kind = kindOf(req.params.kind); if (!imp.T[kind].sample.length) throw userError('No template for this one — upload the GreenTrans export as it is.', 404);
+  const [head, sample] = imp.template(kind);
   if (req.params.ext === 'xlsx') {
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet(imp.T[kind].label.slice(0, 30).replace(/[\\/?*[\]:]/g, ' '));
     ws.addRow(head).font = { bold: true }; ws.addRow(sample).font = { italic: true, color: { argb: 'FF888888' } };
@@ -61,7 +64,8 @@ router.post('/:kind', upload.single('file'), async (req, res, next) => {
 const loadBatch = (id) => { const b = db.prepare('SELECT * FROM import_batches WHERE id = ?').get(id); if (!b) throw userError('Import not found.', 404); b.rows = JSON.parse(b.rows); return b; };
 router.get('/batch/:id', (req, res) => {
   const b = loadBatch(req.params.id);
-  res.render('import/batch', { title: 'Check import', b, t: imp.T[b.kind] });
+  const t = imp.T[b.kind];
+  res.render('import/batch', { title: 'Check import', b, t, summary: b.status === 'PREVIEW' && t.summary ? t.summary(b.rows) : null, pcols: t.previewCols ? t.cols.filter((c) => t.previewCols.includes(c[0])) : t.cols });
 });
 router.post('/batch/:id/commit', (req, res) => {
   const b = loadBatch(req.params.id);
@@ -73,7 +77,7 @@ router.post('/batch/:id/commit', (req, res) => {
   const stale = recheck.filter((r) => r.errors.length);
   if (stale.length) throw userError(`Data changed since the check: ${stale.slice(0, 5).map((r) => r.errors.join('; ')).join(' | ')}. Upload the file again.`);
   const count = imp.commit(b.kind, recheck, req);
-  const result = `${count.added} added, ${count.updated} updated${b.bad ? `, ${b.bad} rows skipped` : ''}`;
+  const result = `${count.added} added, ${count.updated} updated${count.extra ? '; ' + count.extra : ''}${b.bad ? `, ${b.bad} rows skipped` : ''}`;
   db.prepare(`UPDATE import_batches SET status = 'DONE', result = ?, committed_at = datetime('now','localtime') WHERE id = ?`).run(result, b.id);
   h.audit(req, 'IMPORT', b.kind, b.id, result);
   req.flash('success', `${imp.T[b.kind].label}: ${result}.`);

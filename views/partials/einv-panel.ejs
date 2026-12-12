@@ -1,0 +1,18 @@
+<%# E-invoice panel for a bill / debit note / credit note. Needs: kind ('BILL'|'NOTE'), d (row with id, irn, ack_no, ack_date, irn_env, irn_error, irn_cancelled), eligible %>
+<% if (eligible && (d.irn || d.irn_error || d.irn_cancelled || (can('einvoice') && einvMode !== 'OFF'))) { %>
+<div class="card mb-3" id="einvoice"><div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-qr-code"></i> E-invoice</span>
+<% if (d.irn && (d.irn_env === 'SIMULATOR' || d.irn_env === 'SANDBOX')) { %><span class="badge text-bg-warning">test IRN — <%= d.irn_env.toLowerCase() %>, not valid</span><% } %></div>
+<div class="card-body small">
+<% if (d.irn) { %><div class="text-success text-break">IRN <%= d.irn %></div><div>Ack No <b><%= d.ack_no || '' %></b> · <%= d.ack_date || '' %></div>
+<% } else { %><div class="text-muted">No IRN yet.</div><% } %>
+<% if (d.irn_error && !d.irn) { %><div class="text-danger mt-1">Last attempt: <%= d.irn_error %></div><% } %>
+<% if (d.irn_cancelled) { %><div class="text-muted mt-1">Earlier IRN: <%= d.irn_cancelled %></div><% } %>
+<% if (can('einvoice') && einvMode !== 'OFF') { %><div class="d-flex flex-wrap gap-2 mt-2">
+<% if (!d.irn && !d.cancelled) { %><form method="post" action="/einvoice/<%= kind %>/<%= d.id %>/generate"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-success"><i class="bi bi-send"></i> Generate IRN on portal</button></form><% } %>
+<form method="post" action="/einvoice/<%= kind %>/<%= d.id %>/refresh"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-secondary"><%= d.irn ? 'Fetch from portal' : 'Find on portal' %></button></form></div>
+<% if (d.irn) { %><form method="post" action="/einvoice/<%= kind %>/<%= d.id %>/cancel" class="row g-1 mt-2" data-confirm="Cancel this IRN on the government portal? This cannot be undone and the document number cannot get a new IRN."><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-6"><select class="form-select form-select-sm" name="reason" required><option value="">Reason…</option><option value="1">Duplicate</option><option value="2">Data entry mistake</option><option value="3">Order cancelled</option><option value="4">Others</option></select></div>
+<div class="col-6"><input class="form-control form-control-sm" name="remark" maxlength="100" placeholder="Remark" required></div><div class="col-12"><button class="btn btn-sm btn-outline-danger">Cancel IRN on portal</button></div>
+<div class="col-12 text-muted">Allowed within 24 hours of the IRN. After that, raise a credit note instead.</div></form><% } %>
+<% } %></div></div>
+<% } %>

@@ -10,13 +10,14 @@ const codeOf = (gstin) => String(gstin || '').slice(0, 2);
 const stateCode = (state) => Object.keys(acc.STATE_CODES).find((k) => acc.STATE_CODES[k] === state);
 
 // Documents that need an IRN: bills, debit notes and credit notes to registered customers
-function documents(from, to) {
-  const bills = db.prepare(`SELECT b.id, 'BILL' AS kind, CASE b.bill_type WHEN 'DEBIT_NOTE' THEN 'DBN' ELSE 'INV' END AS typ, b.bill_no AS doc_no, b.bill_date AS doc_date, b.branch_id, b.customer_id,
-      b.sub_total, b.gst_amount, b.total, b.irn, b.ack_no, b.ack_date, b.bill_type, b.gst_rate AS b_rate, b.gst_paid_by AS b_paid_by, c.name, c.gstin
-    FROM bills b JOIN customers c ON c.id = b.customer_id WHERE b.cancelled = 0 AND b.is_opening = 0 AND c.gstin IS NOT NULL AND b.bill_date BETWEEN ? AND ?`).all(from, to);
-  const cns = db.prepare(`SELECT n.id, 'NOTE' AS kind, 'CRN' AS typ, n.note_no AS doc_no, n.note_date AS doc_date, n.branch_id, n.customer_id, n.taxable AS sub_total, n.gst_amount, n.total,
-      n.irn, n.ack_no, n.ack_date, n.gst_rate AS b_rate, n.gst_paid_by AS b_paid_by, n.bill_id, c.name, c.gstin
-    FROM credit_notes n JOIN customers c ON c.id = n.customer_id WHERE n.note_type = 'CN' AND n.status = 'APPROVED' AND c.gstin IS NOT NULL AND n.note_date BETWEEN ? AND ?`).all(from, to);
+function documents(from, to, one) {
+  const only = (t) => (one ? ` AND ${t}.id = ${Number(one.id)}` : '');
+  const bills = (one && one.kind !== 'BILL') ? [] : db.prepare(`SELECT b.id, 'BILL' AS kind, CASE b.bill_type WHEN 'DEBIT_NOTE' THEN 'DBN' ELSE 'INV' END AS typ, b.bill_no AS doc_no, b.bill_date AS doc_date, b.branch_id, b.customer_id,
+      b.sub_total, b.gst_amount, b.total, b.irn, b.ack_no, b.ack_date, b.bill_type, b.gst_rate AS b_rate, b.gst_paid_by AS b_paid_by, b.irn_env, b.irn_error, b.irn_cancelled, b.signed_qr, c.name, c.gstin
+    FROM bills b JOIN customers c ON c.id = b.customer_id WHERE b.cancelled = 0 AND b.is_opening = 0 AND c.gstin IS NOT NULL AND b.bill_date BETWEEN ? AND ?${only('b')}`).all(from, to);
+  const cns = (one && one.kind !== 'NOTE') ? [] : db.prepare(`SELECT n.id, 'NOTE' AS kind, 'CRN' AS typ, n.note_no AS doc_no, n.note_date AS doc_date, n.branch_id, n.customer_id, n.taxable AS sub_total, n.gst_amount, n.total,
+      n.irn, n.ack_no, n.ack_date, n.irn_env, n.irn_error, n.irn_cancelled, n.signed_qr, n.gst_rate AS b_rate, n.gst_paid_by AS b_paid_by, n.bill_id, c.name, c.gstin
+    FROM credit_notes n JOIN customers c ON c.id = n.customer_id WHERE n.note_type = 'CN' AND n.status = 'APPROVED' AND c.gstin IS NOT NULL AND n.note_date BETWEEN ? AND ?${only('n')}`).all(from, to);
   return [...bills, ...cns].sort((a, b) => a.doc_date.localeCompare(b.doc_date) || a.doc_no.localeCompare(b.doc_no));
 }
 function build(doc) {
@@ -73,4 +74,5 @@ function saveIrn(docNo, irn, ackNo, ackDate, signedQr) {
   if (n) { db.prepare('UPDATE credit_notes SET irn = ?, ack_no = ?, ack_date = ?, signed_qr = ? WHERE id = ?').run(irn || null, ackNo || null, ackDate || null, signedQr || null, n.id); return 'note'; }
   return null;
 }
-module.exports = { documents, build, saveIrn, DOC_RE };
+const one = (kind, id) => documents('0000-01-01', '9999-12-31', { kind, id })[0] || null;
+module.exports = { one, documents, build, saveIrn, DOC_RE };

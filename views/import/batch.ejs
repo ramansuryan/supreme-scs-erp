@@ -6,7 +6,8 @@
 <button class="btn btn-success" <%= b.ok ? '' : 'disabled' %>>Import now</button></form>
 <form method="post" action="/import/batch/<%= b.id %>/discard" class="mt-2"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link text-danger p-0">Discard this file</button></form>
 <% } else { %><div class="alert alert-secondary mb-0"><%= b.status === 'DONE' ? 'Imported: ' + b.result : 'Discarded.' %></div><% } %></div></div>
-<div class="card"><div class="table-responsive" style="max-height:70vh"><table class="table table-sm mb-0 small"><thead class="sticky-top bg-white"><tr><th>Line</th><th>Problems</th><% t.cols.forEach(c => { %><th><%= c[1] %></th><% }) %></tr></thead><tbody>
-<% b.rows.forEach(r => { %><tr class="<%= r.errors.length ? 'table-danger' : '' %>"><td><%= r.line %></td><td><%= r.errors.join('; ') || '✓' %></td><% t.cols.forEach(c => { %><td><%= r.raw[c[0]] %></td><% }) %></tr><% }) %>
+<% if (summary) { %><div class="card mb-3"><div class="card-header">What this file will do</div><ul class="card-body small mb-0"><% summary.forEach(s => { %><li class="<%= s.startsWith('⚠') ? 'text-danger' : '' %>"><%= s %></li><% }) %></ul></div><% } %>
+<div class="card"><div class="table-responsive" style="max-height:70vh"><table class="table table-sm mb-0 small"><thead class="sticky-top bg-white"><tr><th>Line</th><th>Problems</th><% pcols.forEach(c => { %><th><%= c[1] %></th><% }) %></tr></thead><tbody>
+<% b.rows.forEach(r => { %><tr class="<%= r.errors.length ? 'table-danger' : '' %>"><td><%= r.line %></td><td><%= r.errors.join('; ') || (r.note ? '✓ ' + r.note : '✓') %></td><% pcols.forEach(c => { %><td><%= r.raw[c[0]] %></td><% }) %></tr><% }) %>
 </tbody></table></div></div>
 <%- include('../partials/footer') %>

@@ -22,30 +22,29 @@
     <div class="col-md-4"><div class="text-muted">Currently at</div><b><%= g.status === 'IN_TRANSIT' ? 'In transit' : (g.current_name || '—') %></b></div>
     <div class="col-md-4"><div class="text-muted">Payment type</div><b><%= PAYMENT_TYPES[g.payment_type] %></b></div>
     <div class="col-md-4"><div class="text-muted">Billing party</div><b><%= g.customer_name || '—' %></b></div>
-    <div class="col-md-4"><div class="text-muted">Bill</div><b><%- g.bill_id ? `<a href="/billing/${g.bill_id}">${g.bill_no}</a>` : (g.payment_type === 'TBB' ? 'Not billed yet' : '—') %></b></div>
+    <div class="col-md-4"><div class="text-muted">Bill</div><b><%- g.bill_id ? `<a href="/billing/${g.bill_id}">${g.bill_no}</a>` : (g.gt_bill_no ? 'GreenTrans bill ' + g.gt_bill_no : g.payment_type === 'TBB' ? 'Not billed yet' : '—') %></b></div>
     <div class="col-md-6"><div class="text-muted">Consignor</div><b><%= g.consignor_name %></b><div><%= g.consignor_gstin || '' %></div><div><%= g.consignor_address || '' %></div></div>
     <div class="col-md-6"><div class="text-muted">Consignee</div><b><%= g.consignee_name %></b><div><%= g.consignee_gstin || '' %> <%= g.consignee_phone || '' %></div><div><%= g.consignee_address || '' %></div></div>
     <div class="col-md-3"><div class="text-muted">Invoice</div><b><%= g.invoice_no || '—' %></b> · ₹<%= h.money(g.invoice_value) %></div>
     <div class="col-md-3"><div class="text-muted">E-way bill</div><b><%= g.ewaybill_no || '—' %></b><%= g.ewaybill_expiry ? ' (till ' + h.fmtDate(g.ewaybill_expiry) + ')' : '' %></div>
     <div class="col-md-3"><div class="text-muted">Packages / weight</div><b><%= g.packages %></b> pkgs · <%= g.actual_weight %> / <%= g.charged_weight %> kg</div>
     <div class="col-md-3"><div class="text-muted">Goods</div><b><%= g.goods_desc || '—' %></b></div>
-    <div class="col-md-3"><div class="text-muted">Pickup / delivery</div><b><%= g.pickup_from || '—' %></b> → <%= g.delivery_point || g.dest_name %></div>
-    <div class="col-md-3"><div class="text-muted">Service / load</div><b><%= g.service_product || '—' %></b> · <%= g.load_type || '—' %></div>
-    <div class="col-md-3"><div class="text-muted">Vehicle / route</div><b><%= g.vehicle_number || '—' %></b> · <%= g.route || '—' %></div>
-    <div class="col-md-3"><div class="text-muted">Delivery / distance</div><b><%= g.delivery_type || '—' %></b> · <%= g.distance_km || 0 %> km</div>
-    <div class="col-md-3"><div class="text-muted">Invoice date</div><b><%= g.invoice_date ? h.fmtDate(g.invoice_date) : '—' %></b></div>
-    <div class="col-md-3"><div class="text-muted">Private mark / PO</div><b><%= g.private_mark_seal || '—' %></b> · <%= g.po_reference || '—' %></div>
-    <div class="col-md-3"><div class="text-muted">COD / insurance</div><b><%= g.cod_required ? 'Yes ₹' + h.money(g.cod_amount) : 'No' %></b> · ₹<%= h.money(g.insurance_amount) %></div>
     <% if (g.status === 'DELIVERED') { %>
       <div class="col-md-4"><div class="text-muted">Delivered</div><b><%= g.delivered_at %></b> to <%= g.delivered_to || '—' %></div>
       <div class="col-md-4"><div class="text-muted">POD</div><%- include('../partials/status', { s: g.pod_status }) %> <%= g.pod_date ? h.fmtDate(g.pod_date) : '' %> <% if (g.pod_file) { %><a href="/pod/<%= g.id %>/file" target="_blank">View POD</a><% } %></div>
-      <% if (g.pod_status === 'RECEIVED') { %>
-        <div class="col-md-4"><div class="text-muted">POD packages</div>Received: <b><%= g.pod_received_packages ?? g.packages %></b> · Lost: <b><%= g.pod_lost_packages || 0 %></b> · Damaged: <b><%= g.pod_damaged_packages || 0 %></b></div>
-      <% } %>
     <% } %>
     <% if (g.remarks) { %><div class="col-12"><div class="text-muted">Remarks</div><%= g.remarks %></div><% } %>
-    <% if (g.special_instruction) { %><div class="col-12"><div class="text-muted">Special instructions</div><%= g.special_instruction %></div><% } %>
   </div></div></div>
+  <% if (gt) { const r = gt.ref; %><div class="card mb-3 border-warning"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-box-arrow-in-down"></i> From GreenTrans</span><% if (g.acc_hold) { %><span class="badge text-bg-warning">Accounts on hold</span><% } %></div><div class="card-body small row g-2">
+    <div class="col-md-4"><div class="text-muted">Destination / pickup / drop</div><b><%= g.dest_station || '—' %></b> · <%= g.pickup_point || '—' %> → <%= g.delivery_point || '—' %></div>
+    <div class="col-md-4"><div class="text-muted">GreenTrans status</div><b><%= r.delivery_status || '—' %></b><%= r.in_stock_pkgs ? ` · ${r.in_stock_pkgs} pkgs in stock` : '' %> · POD: <%= r.pod_status || '—' %></div>
+    <div class="col-md-4"><div class="text-muted">Type · load · delivery</div><%= r.grtype || '' %> · <%= r.load_type || '—' %> · <%= r.delivery_type || '—' %><%= r.entered_on ? ' · entered ' + r.entered_on.slice(0, 16) : '' %></div>
+    <div class="col-md-6"><div class="text-muted">GreenTrans bill(s)</div><b><%= r.bill_no || 'Not billed' %></b><%= r.bill_date ? ' dated ' + r.bill_date : '' %><%= r.bill_amount ? ' · bill amount ₹' + r.bill_amount : '' %><%= r.bill_submitted ? ' · submitted ' + r.bill_submitted : '' %></div>
+    <div class="col-md-6"><div class="text-muted">Money receipt</div><%= r.mr_no ? `MR ${r.mr_no} dated ${r.mr_date || ''} · received ₹${h.money(r.received)}${r.rebate ? ' · rebate ₹' + h.money(r.rebate) : ''} (whole bill)` : 'None' %></div>
+    <% if (gt.drs.length) { %><div class="col-12"><div class="text-muted">Door-delivery runs</div><% gt.drs.forEach(d => { %><a href="/drs/<%= d.id %>"><%= d.drs_no %></a> (<%= h.fmtDate(d.drs_date) %>, <%= d.result || 'not closed' %><%= d.remarks ? ' — ' + d.remarks : '' %>) <% }) %></div><% } %>
+    <% if (gt.docs.length) { %><div class="col-12"><div class="text-muted">Scanned documents in GreenTrans</div><% gt.docs.forEach(d => { %><div><%= d.kind %>: <%= d.file_name %> <%= d.attachment_id ? '· attached' : '· file not attached yet' %></div><% }) %></div><% } %>
+  </div></div><% } %>
+  <% if (live) { %><div class="alert alert-info small py-2"><i class="bi bi-broadcast"></i> Vehicle <%= live.vehicle_no || '' %> last seen <b><%= live.last_place || (live.last_lat + ', ' + live.last_lng) %></b> at <%= live.last_at %><%= live.kmLeft != null ? ` · about ${live.kmLeft} km to ${live.to_name}` : '' %> · <a href="/tracking/<%= live.id %>">map</a></div><% } %>
   <div class="card"><div class="card-header">Manifests</div><table class="table table-sm mb-0"><thead><tr><th>Manifest</th><th>Date</th><th>From → To</th><th>Vehicle</th><th>Status</th></tr></thead><tbody>
     <% manifests.forEach(m => { %><tr><td><a href="/manifest/<%= m.id %>"><%= m.manifest_no %></a></td><td><%= h.fmtDate(m.manifest_date) %></td><td><%= m.from_name %> → <%= m.to_name %></td><td><%= m.vehicle_no || '' %></td><td><%- include('../partials/status', { s: m.status }) %></td></tr><% }) %>
     <% if (!manifests.length) { %><tr><td colspan="5" class="text-muted">Not manifested yet.</td></tr><% } %>
@@ -61,4 +60,21 @@
   </ul></div></div>
 </div>
 </div>
+<% if (ewb) { %>
+<div class="card mt-3" id="ewaybill"><div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-truck-front"></i> E-way bill <%= g.ewaybill_no %> — Part B on the portal</span>
+<% if (ewbMode !== 'OFF') { %><form method="post" action="/ewaybill/gr/<%= g.id %>/details"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-secondary">Check on portal</button></form><% } %></div>
+<div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>When</th><th>Vehicle</th><th>From</th><th>Reason</th><th>Result</th><th>Valid till</th><th>By</th></tr></thead><tbody>
+<% ewb.history.forEach(u => { %><tr class="<%= u.ok ? '' : 'table-danger' %>"><td class="text-nowrap"><%= u.at %></td><td class="font-monospace"><%= u.vehicle_no %></td><td><%= u.from_place %></td><td><%= ewb.REASON[u.reason_code] || '' %><%= u.reason_rem ? ' — ' + u.reason_rem : '' %></td>
+<td><%= u.ok ? 'Updated' : u.error %><%= u.env && u.env !== 'PRODUCTION' ? ' (' + u.env.toLowerCase() + ')' : '' %></td><td><%= u.valid_upto || '' %></td><td><%= u.user_name || '' %></td></tr><% }) %>
+<% if (!ewb.history.length) { %><tr><td colspan="7" class="text-muted">Not updated from the ERP yet.</td></tr><% } %></tbody></table></div>
+<% if (ewbMode !== 'OFF') { %><div class="card-body small border-top"><div class="fw-semibold mb-1">Update Part B now (e.g. vehicle changed after a breakdown)</div>
+<form method="post" action="/ewaybill/gr/<%= g.id %>" class="row g-1"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="col-md-2"><input class="form-control form-control-sm text-uppercase" name="vehicle_no" placeholder="Vehicle no." required></div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="trans_mode"><% Object.entries(ewb.TRANS_MODE).forEach(([k, l]) => { %><option value="<%= k %>"><%= l %></option><% }) %></select></div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="branch_id" title="From branch"><% ewb.branches.forEach(b => { %><option value="<%= b.id %>" <%= b.id === (g.current_branch_id || g.origin_branch_id) ? 'selected' : '' %>><%= b.name %></option><% }) %></select></div>
+<div class="col-md-2"><input class="form-control form-control-sm" name="from_place" placeholder="From place (if not the branch)"></div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="reason_code"><% Object.entries(ewb.REASON).forEach(([k, l]) => { %><option value="<%= k %>" <%= k === (ewb.history.some(u => u.ok) ? '1' : '4') ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-2"><input class="form-control form-control-sm" name="reason_rem" maxlength="50" placeholder="Remark"></div>
+<div class="col-12"><button class="btn btn-sm btn-success"><i class="bi bi-send"></i> Update Part B on portal</button> <span class="text-muted">The GR number is sent as the transport document.</span></div></form></div><% } %></div>
+<% } %>
 <%- include('../partials/footer') %>

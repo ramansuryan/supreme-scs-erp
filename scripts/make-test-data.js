@@ -321,6 +321,33 @@ function pod(ids, daysAgo) {
     accl.createVoucher({ vtype: 'PAYMENT', vdate: h.today(), branch_id: br('HO'), narration: 'Internet bill — Airtel broadband Dec', user_id: 1, lines: [{ account_id: acct('Telephone & Internet'), dr: 2360 }, { account_id: bk, cr: 2360 }] });
     accl.createVoucher({ vtype: 'PAYMENT', vdate: h.today(), branch_id: br('HO'), narration: 'Office repairs — electrician', user_id: 1, lines: [{ account_id: acct('Repairs & Maintenance'), dr: 4500 }, { account_id: bk, cr: 4500 }] });
 
+    // Government portals in Simulator mode: practise e-invoice and e-way bill Part B without credentials (nothing is sent)
+    const gov = require('../src/lib/gov-api'); gov.saveConfig('EINV', { mode: 'SIMULATOR' }, 1); gov.saveConfig('EWB', { mode: 'SIMULATOR' }, 1);
+    const ewbApi = require('../src/lib/ewb-api');
+    const lastMf = db.prepare(`SELECT m.id FROM manifests m WHERE m.cancelled = 0 AND EXISTS (SELECT 1 FROM manifest_items mi JOIN grs g ON g.id = mi.gr_id WHERE mi.manifest_id = m.id AND COALESCE(g.ewaybill_no, '') <> '') ORDER BY m.id DESC LIMIT 1`).get();
+    if (lastMf) await ewbApi.updateMany(ewbApi.forMovement('MANIFEST', lastMf.id), { userId: 1 });
+    // A few e-way bills expiring tonight (one in a godown, others on the road), to try the one-click extension
+    const tIst = ewbApi.istDate(new Date());
+    const onRoad = db.prepare(`SELECT g.id FROM grs g WHERE g.status = 'IN_TRANSIT' AND COALESCE(g.ewaybill_no,'') <> '' AND g.ewaybill_no NOT LIKE '%000' ORDER BY g.id LIMIT 2`).all();
+    const inGodown = db.prepare(`SELECT g.id FROM grs g WHERE g.status IN ('BOOKED','AT_BRANCH','ARRIVED') AND COALESCE(g.ewaybill_no,'') <> '' AND g.ewaybill_no NOT LIKE '%000' ORDER BY g.id DESC LIMIT 1`).all();
+    [...onRoad, ...inGodown].forEach((x) => db.prepare('UPDATE grs SET ewaybill_expiry = ? WHERE id = ?').run(tIst, x.id));
+    db.prepare("UPDATE branches SET pin = CASE code WHEN 'DEL' THEN '110036' WHEN 'MUM' THEN '421302' WHEN 'BLR' THEN '562111' WHEN 'HO' THEN '110001' ELSE pin END WHERE pin IS NULL").run();
+    ewbApi.expiring({ dates: [tIst] }).forEach((r, i) => { if (r.loc.branchId !== r.g.dest_branch_id) ewbApi.rememberKm(r.loc.branchId, r.g.dest_branch_id, [1450, 980, 640][i % 3]); else ewbApi.rememberKm(r.g.dest_branch_id, r.g.dest_branch_id, 25); });
+    // Vehicle tracking in Simulator mode: branch locations and one truck on the road since this morning
+    const trk = require('../src/lib/tracking');
+    [['HO', 28.6139, 77.2090], ['DEL', 28.7980, 77.1346], ['MUM', 19.2813, 73.0483], ['AMD', 22.9937, 72.5005], ['BLR', 13.2847, 77.3713], ['CHN', 13.2333, 80.1667], ['KOL', 22.5550, 88.2290]]
+      .forEach(([c, la, ln]) => db.prepare('UPDATE branches SET lat = ?, lng = ? WHERE code = ?').run(la, ln, c));
+    trk.saveConfig({ mode: 'SIMULATOR' }, 1);
+    const mfTrk = db.prepare(`SELECT m.id, m.from_branch_id, m.to_branch_id, v.number vno FROM manifests m LEFT JOIN vehicles v ON v.id = m.vehicle_id WHERE m.status = 'DISPATCHED' AND m.cancelled = 0 ORDER BY m.id DESC LIMIT 1`).get();
+    if (mfTrk) {
+      const tp = await trk.start({ manifestId: mfTrk.id, vehicleNo: mfTrk.vno, driverName: 'Suresh Yadav', mobile: '9999000002', fromBranchId: mfTrk.from_branch_id, toBranchId: mfTrk.to_branch_id }, 1);
+      const sim0 = trk.simulator(); const realNow = sim0.now;
+      db.prepare(`UPDATE tracking_trips SET started_at = datetime('now','localtime','-9 hours') WHERE id = ?`).run(tp.id);
+      await trk.locate(tp.id);
+      for (let hr = 1; hr <= 9; hr++) { sim0.now = () => new Date(Date.now() - (9 - hr) * 3600000); await trk.locate(tp.id); }
+      sim0.now = realNow;
+    }
+
     await post('/switch-branch', { branch_id: br('HO') });
     console.log(`Test data ready: ${db.prepare('SELECT COUNT(*) n FROM grs').get().n} GRs, bills, receipts and lorry hire in ${process.env.DATA_DIR}`);
     server.close(); process.exit(0);

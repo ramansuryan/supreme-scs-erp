@@ -322,7 +322,7 @@ router.get('/tds', (req, res) => {
   const from = isDate(req.query.from) ? req.query.from : fyStart();
   const to = isDate(req.query.to) ? req.query.to : h.today();
   const payable = db.prepare(`SELECT vd.name, vd.pan, COUNT(l.id) n, SUM(l.hire_amount) base, SUM(l.tds_amount) tds FROM lhcs l JOIN vendors vd ON vd.id = l.vendor_id
-    WHERE l.cancelled = 0 AND l.lhc_date BETWEEN ? AND ? GROUP BY vd.id ORDER BY tds DESC`).all(from, to);
+    WHERE l.cancelled = 0 AND l.acc_hold = 0 AND l.lhc_date BETWEEN ? AND ? GROUP BY vd.id ORDER BY tds DESC`).all(from, to);
   const receivable = db.prepare(`SELECT c.name, c.pan, COUNT(m.id) n, SUM(m.amount) received, SUM(m.tds_amount) tds FROM money_receipts m JOIN customers c ON c.id = m.customer_id
     WHERE m.cancelled = 0 AND m.tds_amount > 0 AND m.mr_date BETWEEN ? AND ? GROUP BY c.id ORDER BY tds DESC`).all(from, to);
   res.render('accounts/tds', { title: 'TDS', from, to, payable, receivable, payBal: -acc.accountBalance(acc.sys('TDS_194C'), to), recBal: acc.accountBalance(acc.sys('TDS_REC'), to), tdsAcc: acc.sys('TDS_194C'), recAcc: acc.sys('TDS_REC') });

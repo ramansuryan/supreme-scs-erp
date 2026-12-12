@@ -1,0 +1,4 @@
+<div class="gt-title">Freight Payment Advice (FPA)</div>
+<div class="gt-strip"><div><span class="gt-ico"><i class="bi bi-geo-alt-fill"></i></span><a class="gt-ico text-white" href="/fpa"><i class="bi bi-search"></i></a></div>
+  <div class="gt-info"><span>Company : <b><%= company.name %></b></span><span>Login By : <b><%= user.username.toUpperCase() %></b></span><span>Login Branch : <b><%= workingBranch ? workingBranch.name : '' %></b></span><span>Financial Year : <b><%= h.fyLabel() %></b></span></div></div>
+<div class="gt-tabs"><a class="<%= tab === 'search' ? 'active' : '' %>" href="/fpa">Search</a><a class="<%= tab === 'entry' ? 'active' : '' %>" href="/fpa/new">Entry</a></div>

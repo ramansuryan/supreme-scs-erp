@@ -50,7 +50,7 @@ router.get('/new', requirePerm('billing'), (req, res) => {
   let customer = null;
   if (customer_id) {
     customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customer_id);
-    const where = [`g.customer_id = ?`, `g.payment_type = 'TBB'`, 'g.bill_id IS NULL', 'g.cancelled = 0'];
+    const where = [`g.customer_id = ?`, `g.payment_type = 'TBB'`, 'g.bill_id IS NULL', 'g.acc_hold = 0', 'g.cancelled = 0'];
     const params = [customer_id];
     if (from) { where.push('g.gr_date >= ?'); params.push(from); }
     if (to) { where.push('g.gr_date <= ?'); params.push(to); }
@@ -58,7 +58,7 @@ router.get('/new', requirePerm('billing'), (req, res) => {
     grs = db.prepare(`SELECT g.*, ob.code AS origin_code, db2.code AS dest_code FROM grs g JOIN branches ob ON ob.id = g.origin_branch_id
       JOIN branches db2 ON db2.id = g.dest_branch_id WHERE ${where.join(' AND ')} ORDER BY g.gr_date, g.gr_no`).all(...params);
   }
-  const customers = db.prepare(`SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM grs g WHERE g.customer_id = c.id AND g.payment_type = 'TBB' AND g.bill_id IS NULL AND g.cancelled = 0) AS unbilled
+  const customers = db.prepare(`SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM grs g WHERE g.customer_id = c.id AND g.payment_type = 'TBB' AND g.bill_id IS NULL AND g.acc_hold = 0 AND g.cancelled = 0) AS unbilled
     FROM customers c WHERE c.active = 1 ORDER BY c.name`).all();
   const whL = require('../lib/warehouse');
   res.render('billing/new', { title: 'Generate bill', customers, customer, customer_id, from, to, podOnly, grs, today: h.today(), centres: whL.centres().filter((c) => c.active), CATEGORY: whL.CATEGORY });
@@ -73,7 +73,7 @@ router.post('/new', requirePerm('billing'), (req, res) => {
   const branchId = customer.billing_branch_id || req.session.branchId;
   const id = db.transaction(() => {
     const grs = ids.map((gid) => {
-      const g = db.prepare(`SELECT * FROM grs WHERE id = ? AND customer_id = ? AND payment_type = 'TBB' AND bill_id IS NULL AND cancelled = 0`).get(gid, customer.id);
+      const g = db.prepare(`SELECT * FROM grs WHERE id = ? AND customer_id = ? AND payment_type = 'TBB' AND bill_id IS NULL AND acc_hold = 0 AND cancelled = 0`).get(gid, customer.id);
       if (!g) throw userError('A selected GR is already billed or not billable. Refresh and try again.');
       return g;
     });

@@ -5,7 +5,7 @@
     ['Bookings today', s.todayGR.n, '₹ ' + h.money(s.todayGR.amt), '/gr?from=' + h.today()],
     ['Bookings this month', s.monthGR.n, '₹ ' + h.money(s.monthGR.amt) + ' · ' + Math.round(s.monthGR.wt).toLocaleString('en-IN') + ' kg', '/reports/gr-register'],
     ['Awaiting despatch', s.stock.n, 'GRs in stock at this branch', '/manifest/new'],
-    ['Incoming vehicles', s.incoming.n, 'to receive at this branch', '/arrival/vehicle-arrival?tab=pending'],
+    ['Incoming vehicles', s.incoming.n, 'to receive at this branch', '/manifest/incoming'],
     ['Awaiting delivery', s.godown.n, 'GRs in godown', '/drs'],
     ['Pending POD', s.pendingPod.n, 'delivered, POD not received', '/pod'],
     ['Unbilled TBB GRs', s.unbilled.n, '₹ ' + h.money(s.unbilled.amt), '/billing/new'],
@@ -29,8 +29,9 @@
       <% topCustomers.forEach(c => { %><tr><td><%= c.name %></td><td class="num"><%= c.n %> GRs</td><td class="num">₹ <%= h.money(c.amt) %></td></tr><% }) %>
       <% if (!topCustomers.length) { %><tr><td class="text-muted">No bookings this month yet.</td></tr><% } %></table></div>
     <div class="card"><div class="card-header">Alerts</div><ul class="list-group list-group-flush small">
+      <% const ewbToday = ewb.filter(e => e.ewaybill_expiry === h.today()).length; if (ewbToday && can('ewaybill')) { %><li class="list-group-item d-flex justify-content-between align-items-center"><span class="text-danger fw-semibold"><%= ewbToday %> e-way bill<%= ewbToday > 1 ? 's' : '' %> expire tonight</span><a class="btn btn-sm btn-success" href="/ewaybill/expiring">Extend</a></li><% } %>
       <% ewb.forEach(e => { %><li class="list-group-item text-danger">E-way bill <%= e.ewaybill_no %> for <a href="/gr/<%= e.id %>"><%= e.gr_no %></a> expires <%= h.fmtDate(e.ewaybill_expiry) %></li><% }) %>
-      <% alerts.forEach(a => { %><li class="list-group-item <%= a.exp < h.today() ? 'text-danger' : 'text-warning-emphasis' %>"><%= a.doc %> of <% if (a.link) { %><a href="<%= a.link %>"><%= a.what %></a><% } else { %><%= a.what %><% } %> <%= a.exp < h.today() ? 'expired' : 'expires' %> <%= h.fmtDate(a.exp) %></li><% }) %>
+      <% alerts.forEach(a => { if (a.text) { %><li class="list-group-item text-danger"><i class="bi bi-<%= a.icon || 'broadcast' %>"></i> <a href="<%= a.link %>"><%= a.text %></a></li><% return; } %><li class="list-group-item <%= a.exp < h.today() ? 'text-danger' : 'text-warning-emphasis' %>"><%= a.doc %> of <% if (a.link) { %><a href="<%= a.link %>"><%= a.what %></a><% } else { %><%= a.what %><% } %> <%= a.exp < h.today() ? 'expired' : 'expires' %> <%= h.fmtDate(a.exp) %></li><% }) %>
       <% if (!ewb.length && !alerts.length) { %><li class="list-group-item text-muted">Nothing needs attention.</li><% } %>
     </ul></div>
   </div>

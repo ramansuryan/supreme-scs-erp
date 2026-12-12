@@ -1,9 +1,7 @@
 <%- include('../partials/print-head') %>
-<% const details = JSON.parse(m.metadata_json || '{}'); %>
 <div class="doc my-3">
-  <table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %></td><td class="text-end"><b>LOADING MANIFEST</b><br>No: <b><%= m.manifest_no %></b><br>Date: <%= h.fmtDate(m.manifest_date) %> <%= details.manifest_time || '' %></td></tr></table>
-  <table class="mt-2"><tr><td><b>From:</b> <%= m.from_name %></td><td><b>To:</b> <%= m.to_name %></td><td><b>Type:</b> <%= details.manifest_type || '' %></td><td><b>Vehicle:</b> <%= m.vehicle_no || '' %></td><td><b>Driver:</b> <%= m.driver_name || '' %> <%= m.driver_phone || '' %></td></tr>
-    <tr><td><b>Vendor:</b> <%= m.vendor_name || '' %></td><td><b>Loaded by:</b> <%= details.loaded_by || '' %></td><td><b>Loading point:</b> <%= details.loading_point || '' %></td><td><b>Delivery point:</b> <%= details.delivery_point || '' %></td><td><b>ETA:</b> <%= details.estimated_arrival_date || '' %> <%= details.estimated_arrival_time || '' %></td></tr></table>
+  <table class="noborder"><tr><td><h2><%= company.name %></h2><%= company.address %></td><td class="text-end"><b>LOADING MANIFEST</b><br>No: <b><%= m.manifest_no %></b><br>Date: <%= h.fmtDate(m.manifest_date) %></td></tr></table>
+  <table class="mt-2"><tr><td><b>From:</b> <%= m.from_name %></td><td><b>To:</b> <%= m.to_name %></td><td><b>Vehicle:</b> <%= m.vehicle_no || '' %></td><td><b>Driver:</b> <%= m.driver_name || '' %> <%= m.driver_phone || '' %></td></tr></table>
   <table class="mt-2"><tr><th>#</th><th>GR no.</th><th>Date</th><th>Destination</th><th>Consignor</th><th>Consignee</th><th>Pay</th><th>Pkgs</th><th>Wt (kg)</th><th>E-way bill</th></tr>
   <% m.items.forEach((g, i) => { %><tr><td><%= i + 1 %></td><td><%= g.gr_no %></td><td><%= h.fmtDate(g.gr_date) %></td><td><%= g.dest_name %></td><td><%= g.consignor_name %></td><td><%= g.consignee_name %></td><td><%= g.payment_type %></td><td><%= g.packages %></td><td><%= g.charged_weight %></td><td><%= g.ewaybill_no || '' %></td></tr><% }) %>
   <tr><th colspan="7">Total <%= m.gr_count %> GRs</th><th><%= m.pkgs %></th><th><%= m.weight %></th><th></th></tr></table>

@@ -1,0 +1,22 @@
+<%- include('../partials/header') %>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<div class="page-head"><h1><%= t.vehicle_no || 'Trip' %> <span class="badge <%= t.status === 'TRACKING' ? 'text-bg-success' : t.status === 'CONSENT_PENDING' ? 'text-bg-warning' : 'text-bg-secondary' %>"><%= STATUS[t.status] %></span></h1>
+<div class="d-flex gap-2"><% if (['TRACKING', 'CONSENT_PENDING'].includes(t.status) && mode !== 'OFF') { %><form method="post" action="/tracking/<%= t.id %>/locate"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-primary"><i class="bi bi-geo-alt"></i> <%= t.status === 'TRACKING' ? 'Locate now' : 'Check consent' %></button></form>
+<form method="post" action="/tracking/<%= t.id %>/stop" class="d-flex gap-1" data-confirm="Stop tracking this driver's mobile?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="reason" placeholder="Reason (e.g. reached)" style="width:170px"><button class="btn btn-sm btn-outline-danger">Stop tracking</button></form><% } %>
+<a class="btn btn-sm btn-outline-secondary" href="/tracking">All vehicles</a></div></div>
+<% if (t.alerts.length) { %><div class="alert alert-danger small py-2"><%= t.alerts.join(' · ') %></div><% } %>
+<div class="row g-3"><div class="col-xl-8"><div class="card"><div id="map" class="track-map" data-src="/tracking/<%= t.id %>/points.json"></div></div></div>
+<div class="col-xl-4"><div class="card mb-3"><div class="card-body small row g-2">
+<div class="col-6"><div class="text-muted">Driver</div><b><%= t.driver_name || '—' %></b><div><%= t.mobile %></div></div>
+<div class="col-6"><div class="text-muted">Route</div><%= t.from_name || '—' %> → <%= t.to_name || '—' %></div>
+<div class="col-6"><div class="text-muted">Manifest / LHC</div><% if (t.manifest_id) { %><a href="/manifest/<%= t.manifest_id %>"><%= t.manifest_no %></a><% } %> <% if (t.lhc_id) { %><a href="/lhc/<%= t.lhc_id %>"><%= t.lhc_no %></a><% } %></div>
+<div class="col-6"><div class="text-muted">Consent</div><%= t.consent || '—' %><%= t.consent_at ? ' · ' + t.consent_at : '' %></div>
+<div class="col-12"><div class="text-muted">Last location</div><% if (t.last_at) { %><b><%= t.last_place || (t.last_lat + ', ' + t.last_lng) %></b><div><%= t.last_at %></div><% } else { %>Not yet<% } %></div>
+<div class="col-6"><div class="text-muted">Km run</div><%= Math.round(t.km_travelled) %></div><div class="col-6"><div class="text-muted">Km left (approx.)</div><%= t.kmLeft != null ? t.kmLeft + (t.etaText ? ' · ~' + t.etaText : '') : 'set branch location' %></div>
+<div class="col-12 text-muted">Started <%= t.started_at %> by <%= t.started_name || '' %><%= t.stopped_at ? ` · stopped ${t.stopped_at} by ${t.stopped_name || 'system'} (${t.stop_reason || ''})` : '' %><%= t.last_error ? ' · last problem: ' + t.last_error : '' %></div></div></div>
+<% if (grs.length) { %><div class="card mb-3"><div class="card-header">Consignments on board</div><ul class="list-group list-group-flush small"><% grs.forEach(g => { %><li class="list-group-item"><a href="/gr/<%= g.id %>"><%= g.gr_no %></a> · <%= g.consignee_name %> <span class="text-muted"><%= g.status %></span></li><% }) %></ul></div><% } %></div></div>
+<div class="card mt-3"><div class="card-header">Location history (<%= pings.length %>)</div><div class="table-responsive" style="max-height:320px"><table class="table table-sm mb-0 small"><thead><tr><th>Time</th><th>Place</th><th>Lat, long</th><th>How</th></tr></thead><tbody>
+<% pings.forEach(p => { %><tr><td class="text-nowrap"><%= p.at %></td><td><%= p.place || '' %></td><td class="font-monospace"><%= p.lat %>, <%= p.lng %></td><td><%= { POLL: 'auto', MANUAL: 'locate now', WEBHOOK: 'sent by provider' }[p.source] || p.source %></td></tr><% }) %>
+<% if (!pings.length) { %><tr><td colspan="4" class="text-muted">No location yet.</td></tr><% } %></tbody></table></div></div>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<%- include('../partials/footer') %>

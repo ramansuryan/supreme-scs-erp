@@ -22,6 +22,7 @@ const MASTERS = {
       { name: 'city', label: 'City' }, { name: 'state', label: 'State', type: 'select', options: () => list(STATES) },
       { name: 'gstin', label: 'GSTIN', upper: true, pattern: 'gstin' }, { name: 'phone', label: 'Phone' }, { name: 'pin', label: 'PIN code', pattern: 'pin' },
       { name: 'address', label: 'Address', type: 'textarea', wide: true },
+      { name: 'lat', label: 'Latitude (for vehicle tracking, e.g. 28.7041)', type: 'coord' }, { name: 'lng', label: 'Longitude (e.g. 77.1025)', type: 'coord' },
     ],
   },
   customers: {
@@ -107,6 +108,7 @@ function readForm(m, body) {
     if (v && f.pattern && !PATTERNS[f.pattern][0].test(v)) throw userError(PATTERNS[f.pattern][1]);
     if (f.max && v.length > f.max) throw userError(`${f.label}: max ${f.max} characters.`);
     if (f.type === 'number') v = v === '' ? 0 : h.num(v);
+    if (f.type === 'coord') { v = String(v).trim() === '' ? null : Number(v); if (v !== null && !(Math.abs(v) <= 180)) throw userError(`${f.label.split(' (')[0]} must be a number like 28.7041.`); }
     else if (v === '') v = null;
     out[f.name] = v;
   }

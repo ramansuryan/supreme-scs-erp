@@ -2,6 +2,14 @@ const h = require('./helpers');
 
 function requireLogin(req, res, next) {
   if (!req.session.user) return res.redirect('/login?next=' + encodeURIComponent(req.originalUrl));
+  // Logout after inactivity; login switched off; device no longer approved
+  const sec = require('./security'); const s = sec.settings(); const now = Date.now();
+  const end = (q) => req.session.destroy(() => res.redirect('/login?' + q));
+  if (req.session.lastSeen && now - req.session.lastSeen > s.idle_minutes * 60000) return end('idle=1');
+  const u = require('../db').prepare('SELECT id, active, device_check FROM users WHERE id = ?').get(req.session.user.id);
+  if (!u || !u.active) return end('off=1');
+  if (sec.needsDevice(u) && !sec.allowed(sec.deviceOf(req), u.id)) return end('device=1');
+  req.session.lastSeen = now;
   if (req.session.mustChange) return res.redirect('/password?first=1');
   next();
 }

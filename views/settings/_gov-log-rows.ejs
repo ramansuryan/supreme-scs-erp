@@ -1,0 +1,4 @@
+<div class="table-responsive"><table class="table table-sm mb-0 small align-middle"><thead><tr><th>When</th><th>Portal</th><th>Mode</th><th>GSTIN</th><th>Call</th><th>Document / EWB</th><th>Result</th><th class="num">ms</th><th>User</th></tr></thead><tbody>
+<% rows.forEach(l => { %><tr class="<%= l.ok ? '' : 'table-danger' %>"><td class="text-nowrap"><%= l.at %></td><td><%= l.kind === 'EINV' ? 'E-invoice' : 'E-way bill' %></td><td><%= l.mode %></td><td class="font-monospace"><%= l.gstin || '' %></td><td><%= l.action %></td><td><%= l.ref || '' %></td>
+<td><%= l.ok ? 'OK' : (l.error || 'failed') %></td><td class="num"><%= l.ms || '' %></td><td><%= l.user_name || '' %></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="9" class="text-muted text-center py-3">No calls yet.</td></tr><% } %></tbody></table></div>

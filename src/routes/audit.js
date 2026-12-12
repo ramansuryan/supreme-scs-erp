@@ -42,6 +42,23 @@ router.get('/verify', (req, res) => {
   h.audit(req, 'AUDIT_VERIFY', 'edit_log', null, { ok: v.ok, entries: v.entries });
   res.render('audit/verify', { title: 'Audit trail check', v });
 });
+// Who opened which screen, report or file, and when
+const pv = require('../lib/page-views');
+router.get('/views', (req, res) => {
+  const q = { ...req.query }; if (!q.from && !q.to) { q.from = h.addDays(h.today(), -6); q.to = h.today(); }
+  const ag = h.can(req.session.user, 'agreements');
+  if (q.format === 'csv') {
+    const rows = pv.query(q, { limit: 0, agreements: ag });
+    const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [['Date & time (IST)', 'User', 'Branch', 'What', 'Screen / report', 'Address', 'Filters', 'File', 'Seconds on screen', 'IP address', 'Computer'].join(',')]
+      .concat(rows.map((r) => [r.at, r.username, r.branch_name, pv.KIND[r.kind], r.screen, r.path, r.query, r.file_name, r.seconds, r.ip, r.device_id ? `D-${r.device_id} ${r.device_name || ''}` : ''].map(esc).join(',')));
+    h.audit(req, 'EXPORT', 'page_views', null, { from: q.from, to: q.to, user: q.user || null, rows: rows.length });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="screen-access-${q.from || ''}-${q.to || ''}.csv"`);
+    return res.send('\ufeff' + lines.join('\n'));
+  }
+  res.render('audit/views', { title: 'Screen & report access', rows: pv.query(q, { limit: 1000, agreements: ag }), summary: pv.summary(q, ag), q, KIND: pv.KIND,
+    users: db.prepare('SELECT username, name FROM users ORDER BY name').all() });
+});
 router.get('/activity', (req, res) => {
   const rows = db.prepare(`SELECT a.*, u.username FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${h.can(req.session.user, 'agreements') ? '' : "WHERE COALESCE(a.entity, '') <> 'warehouse_agreements'"} ORDER BY a.id DESC LIMIT 500`).all();
   res.render('audit/activity', { title: 'Activity log', rows });

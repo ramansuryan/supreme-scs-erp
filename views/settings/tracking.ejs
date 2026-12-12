@@ -1,0 +1,46 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Vehicle tracking settings</h1><a class="btn btn-sm btn-outline-secondary" href="/tracking">Vehicle tracking</a></div>
+<div class="alert alert-info small">SIM tracking needs an account with a SIM-tracking provider (they get the driver's consent from Airtel / Jio / Vi and return the phone's location). Enter the provider's API details below — each address can use <code>{{mobile}}</code> (10 digits), <code>{{mobile91}}</code>, <code>{{name}}</code>, <code>{{vehicle}}</code>, <code>{{trip}}</code> and <code>{{ref}}</code> (the id the provider gave when consent was requested). Answers are read using the field names you give (e.g. <code>data.location.latitude</code>). If the provider sends locations to you instead, give them the webhook address. Start with <b>Simulator</b> to practise.</div>
+<form method="post" action="/settings/tracking"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="row g-3"><div class="col-xl-6"><div class="card h-100"><div class="card-header">Provider</div><div class="card-body small row g-2">
+<div class="col-md-6"><label class="form-label req">Mode</label><select class="form-select form-select-sm" name="mode"><% Object.entries(MODE).forEach(([k, l]) => { %><option value="<%= k %>" <%= c.mode === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-6"><label class="form-label">Provider name</label><input class="form-control form-control-sm" name="provider" value="<%= c.provider || '' %>"></div>
+<div class="col-12"><label class="form-label">API address (base URL)</label><input class="form-control form-control-sm" name="base_url" value="<%= c.base_url || '' %>" placeholder="https://api.provider.com"></div>
+<div class="col-md-5"><label class="form-label">Login header name</label><input class="form-control form-control-sm" name="auth_header" value="<%= c.auth_header || '' %>" placeholder="Authorization / x-api-key"></div>
+<div class="col-md-7"><label class="form-label">Header value (API key / token)</label><input type="password" class="form-control form-control-sm" name="auth_value" placeholder="<%= c.has_auth ? 'saved — leave blank to keep' : 'e.g. Bearer abc…' %>" autocomplete="new-password"></div>
+<div class="col-md-3"><label class="form-label">Fetch every (min)</label><input class="form-control form-control-sm" name="interval_min" value="<%= c.interval_min %>"></div>
+<div class="col-md-3"><label class="form-label">Alert: no location after (h)</label><input class="form-control form-control-sm" name="stale_hours" value="<%= c.stale_hours %>"></div>
+<div class="col-md-3"><label class="form-label">Alert: halted for (h)</label><input class="form-control form-control-sm" name="halt_hours" value="<%= c.halt_hours %>"></div>
+<div class="col-md-3"><label class="form-label">ETA at km/day</label><input class="form-control form-control-sm" name="km_per_day" value="<%= c.km_per_day %>"></div>
+<div class="col-12 text-muted">Each location request is usually charged by the provider — a 30-minute interval is about 48 requests a day per truck.</div>
+<div class="col-12"><label class="form-label">Webhook address for the provider (they push locations here)</label><div class="input-group input-group-sm"><input class="form-control font-monospace" value="<%= hookUrl %>" readonly><button class="btn btn-outline-secondary" formaction="/settings/tracking/new-webhook" formnovalidate>New address</button></div>
+<div class="text-muted">POST JSON with <code>mobile</code> and the location fields named on the right (one object, a list, or <code>{"data": [...]}</code>).</div></div></div></div></div>
+<div class="col-xl-6"><div class="card h-100"><div class="card-header">API calls and answers</div><div class="card-body small row g-2">
+<div class="col-12 fw-semibold">1. Ask the driver for consent</div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="consent_method"><% ['POST', 'GET', 'PUT'].forEach(m => { %><option <%= c.consent_method === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+<div class="col-md-10"><input class="form-control form-control-sm font-monospace" name="consent_path" value="<%= c.consent_path || '' %>" placeholder="/consent"></div>
+<div class="col-12"><input class="form-control form-control-sm font-monospace" name="consent_body" value="<%= c.consent_body || '' %>" placeholder='{"msisdn":"{{mobile}}","name":"{{name}}"}'></div>
+<div class="col-12 fw-semibold mt-2">2. Consent status</div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="status_method"><% ['GET', 'POST'].forEach(m => { %><option <%= c.status_method === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+<div class="col-md-6"><input class="form-control form-control-sm font-monospace" name="status_path" value="<%= c.status_path || '' %>" placeholder="/consent/{{mobile}}"></div>
+<div class="col-md-4"><input class="form-control form-control-sm font-monospace" name="status_json" value="<%= c.status_json || '' %>" placeholder="field, e.g. consent"></div>
+<div class="col-md-6"><label class="form-label">Values meaning approved</label><input class="form-control form-control-sm" name="approved_values" value="<%= c.approved_values || '' %>"></div>
+<div class="col-md-6"><label class="form-label">Values meaning refused</label><input class="form-control form-control-sm" name="denied_values" value="<%= c.denied_values || '' %>"></div>
+<div class="col-12 fw-semibold mt-2">3. Current location</div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="location_method"><% ['GET', 'POST'].forEach(m => { %><option <%= c.location_method === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+<div class="col-md-10"><input class="form-control form-control-sm font-monospace" name="location_path" value="<%= c.location_path || '' %>" placeholder="/location/{{mobile}}"></div>
+<div class="col-12"><input class="form-control form-control-sm font-monospace" name="location_body" value="<%= c.location_body || '' %>" placeholder="body for POST (optional)"></div>
+<div class="col-md-3"><label class="form-label">Latitude field</label><input class="form-control form-control-sm font-monospace" name="lat_json" value="<%= c.lat_json || '' %>"></div>
+<div class="col-md-3"><label class="form-label">Longitude field</label><input class="form-control form-control-sm font-monospace" name="lng_json" value="<%= c.lng_json || '' %>"></div>
+<div class="col-md-3"><label class="form-label">Time field</label><input class="form-control form-control-sm font-monospace" name="time_json" value="<%= c.time_json || '' %>"></div>
+<div class="col-md-3"><label class="form-label">Address field</label><input class="form-control form-control-sm font-monospace" name="address_json" value="<%= c.address_json || '' %>"></div>
+<div class="col-12 fw-semibold mt-2">4. Stop tracking (optional)</div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="stop_method"><% ['POST', 'DELETE', 'PUT'].forEach(m => { %><option <%= c.stop_method === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+<div class="col-md-5"><input class="form-control form-control-sm font-monospace" name="stop_path" value="<%= c.stop_path || '' %>" placeholder="/stop"></div>
+<div class="col-md-5"><input class="form-control form-control-sm font-monospace" name="stop_body" value="<%= c.stop_body || '' %>" placeholder='{"msisdn":"{{mobile}}"}'></div>
+</div></div></div></div>
+<button class="btn btn-sm btn-primary mt-3">Save tracking settings</button></form>
+<div class="card mt-3"><div class="card-header">Latest calls to the provider</div><div class="table-responsive" style="max-height:300px"><table class="table table-sm mb-0 small"><thead><tr><th>When</th><th>Trip</th><th>Call</th><th>Result</th><th>Request</th><th>Answer</th></tr></thead><tbody>
+<% log.forEach(l => { %><tr class="<%= l.ok ? '' : 'table-danger' %>"><td class="text-nowrap"><%= l.at %></td><td><%= l.trip_id || '' %></td><td><%= l.action %></td><td><%= l.ok ? 'OK' : (l.error || 'failed') %></td><td class="font-monospace text-break" style="max-width:280px"><%= l.request || '' %></td><td class="font-monospace text-break" style="max-width:280px"><%= (l.response || '').slice(0, 200) %></td></tr><% }) %>
+<% if (!log.length) { %><tr><td colspan="6" class="text-muted">No calls yet.</td></tr><% } %></tbody></table></div></div>
+<%- include('../partials/footer') %>

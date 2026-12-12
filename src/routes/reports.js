@@ -129,7 +129,7 @@ const REPORTS = {
   'unbilled': {
     title: 'Unbilled TBB GRs', group: 'Accounts', filters: ['customer'],
     run(f) {
-      const w = [`g.payment_type = 'TBB'`, 'g.bill_id IS NULL', 'g.cancelled = 0']; const p = [];
+      const w = [`g.payment_type = 'TBB'`, 'g.bill_id IS NULL', 'g.acc_hold = 0', 'g.cancelled = 0']; const p = [];
       if (f.customer) { w.push('g.customer_id = ?'); p.push(f.customer); }
       const rows = db.prepare(`SELECT g.id, g.gr_no, g.gr_date, c.name customer, g.status, g.pod_status, g.sub_total, g.total,
         CAST(julianday('now','localtime') - julianday(g.gr_date) AS INTEGER) age FROM grs g JOIN customers c ON c.id = g.customer_id
@@ -216,7 +216,7 @@ const REPORTS = {
     title: 'TDS deducted on lorry hire (194C)', group: 'Lorry hire', filters: ['dates'],
     run(f) {
       const rows = db.prepare(`SELECT vd.name vendor, vd.pan, COUNT(l.id) challans, SUM(l.hire_amount) hire, SUM(l.tds_amount) tds FROM lhcs l
-        JOIN vendors vd ON vd.id = l.vendor_id WHERE l.cancelled = 0 AND l.lhc_date BETWEEN ? AND ? GROUP BY vd.id ORDER BY tds DESC`).all(f.from, f.to);
+        JOIN vendors vd ON vd.id = l.vendor_id WHERE l.cancelled = 0 AND l.acc_hold = 0 AND l.lhc_date BETWEEN ? AND ? GROUP BY vd.id ORDER BY tds DESC`).all(f.from, f.to);
       return { rows, columns: [{ key: 'vendor', label: 'Vendor' }, { key: 'pan', label: 'PAN' }, { key: 'challans', label: 'Challans', type: 'num', total: true },
         { key: 'hire', label: 'Hire amount', type: 'money', total: true }, { key: 'tds', label: 'TDS deducted', type: 'money', total: true }] };
     },

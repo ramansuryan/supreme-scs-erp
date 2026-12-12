@@ -1,0 +1,9 @@
+<%# E-way bills of the consignments on one manifest / run sheet. Needs: mv ('MANIFEST'|'DRS'), mid, ewbRows %>
+<% if (ewbRows && ewbRows.length && can('ewaybill')) { const pending = ewbRows.filter(r => !r.done_id); %>
+<div class="card mt-3" id="ewaybill"><div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-truck-front"></i> E-way bill Part B — <%= ewbRows.length - pending.length %> of <%= ewbRows.length %> updated with this vehicle</span>
+<% if (pending.length && ewbMode !== 'OFF') { %><form method="post" action="/ewaybill/movement/<%= mv %>/<%= mid %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-success"><i class="bi bi-send"></i> Update Part B on portal (<%= pending.length %>)</button></form><% } %></div>
+<div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>GR</th><th>E-way bill</th><th>Vehicle</th><th>Valid till</th><th>Status</th></tr></thead><tbody>
+<% ewbRows.forEach(r => { %><tr class="<%= r.done_id ? 'table-success' : '' %>"><td><a href="/gr/<%= r.gr_id %>"><%= r.gr_no %></a></td><td class="font-monospace"><%= r.ewaybill_no %></td><td><%= r.vehicle_no || '—' %></td><td><%= r.ewaybill_expiry ? h.fmtDate(r.ewaybill_expiry) : '' %></td>
+<td><%= r.done_id ? 'Updated on portal' : (r.last_error ? 'Failed: ' + r.last_error : 'Pending') %></td></tr><% }) %></tbody></table></div>
+<% if (ewbMode === 'OFF') { %><div class="card-footer small text-muted">E-way bill API is off — update Part B on the portal by hand, or ask the administrator to connect it (Settings → Government portals).</div><% } %></div>
+<% } %>

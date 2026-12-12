@@ -1,3 +1,5 @@
+// Settings from .env next to the app (PM2 / plain node); Docker passes them in itself
+try { const envFile = require('path').join(__dirname, '..', '.env'); if (require('fs').existsSync(envFile)) process.loadEnvFile(envFile); } catch (e) { console.warn('Could not read .env:', e.message); }
 // SUPREME SCS ERP — application entry point
 const path = require('path');
 const express = require('express');
@@ -10,7 +12,7 @@ const { requireLogin } = require('./lib/auth');
 
 require('./seed').ensureBaseData();
 const acc = require('./lib/accounts');
-require('./lib/notes'); require('./lib/tariff'); require('./lib/credit'); require('./lib/gstr2b'); require('./lib/imports'); require('./lib/imports-history'); require('./lib/controls'); require('./lib/bank'); require('./lib/warehouse');
+require('./lib/notes'); require('./lib/tariff'); require('./lib/credit'); require('./lib/gstr2b'); require('./lib/imports'); require('./lib/imports-history'); require('./lib/controls'); require('./lib/bank'); require('./lib/warehouse'); require('./lib/gov-api'); require('./lib/einvoice-api'); require('./lib/ewb-api'); require('./lib/tracking'); require('./lib/security'); require('./lib/otp'); require('./lib/gt-import');
 acc.ensureChart();
 const posted = acc.postMissing();
 if (posted) console.log(`Accounts: posted ${posted} existing documents to the ledgers.`);
@@ -29,7 +31,7 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       fontSrc: ["'self'"],
-      imgSrc: ["'self'", 'data:'],
+      imgSrc: ["'self'", 'data:', new URL((process.env.MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace(/\{[a-z]\}/g, 'a')).origin],
       upgradeInsecureRequests: null,
     },
   },
@@ -39,6 +41,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d' }));
 // Bootstrap and icons are served locally so the ERP also works on an office network without internet
 app.use('/vendor/bootstrap', express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap', 'dist'), { maxAge: '7d' }));
+app.use('/vendor/leaflet', express.static(path.join(__dirname, '..', 'node_modules', 'leaflet', 'dist'), { maxAge: '7d' }));
 app.use('/vendor/icons', express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap-icons', 'font'), { maxAge: '7d' }));
 
 if (!process.env.SESSION_SECRET) {
@@ -59,6 +62,13 @@ app.use(session({
 const reqCtx = require('./lib/context');
 app.use((req, res, next) => reqCtx.als.run({ req }, next));
 
+// Locations pushed by the SIM-tracking provider (no login; the secret in the address identifies it)
+app.post('/tracking/hook/:secret', (req, res) => {
+  const tr = require('./lib/tracking'); const c = tr.config();
+  const a = Buffer.from(String(req.params.secret)); const b = Buffer.from(String(c.webhook_secret || ''));
+  if (c.mode === 'OFF' || a.length !== b.length || !require('crypto').timingSafeEqual(a, b)) return res.status(403).json({ ok: false });
+  try { const r = tr.webhook(req.body || {}); res.json({ ok: true, saved: r.saved, unknown: r.unknown.length }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
 // CSRF protection + common template locals
 app.use((req, res, next) => {
   if (!req.session.csrf) req.session.csrf = h.token();
@@ -76,13 +86,17 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   res.locals.company = db.prepare('SELECT * FROM company WHERE id = 1').get();
+  res.locals.pendingDevices = user && h.can(user, 'users') ? require('./lib/security').pendingCount() : 0;
+  res.locals.einvMode = user && h.can(user, 'einvoice') ? require('./lib/gov-api').config('EINV').mode : 'OFF';
+  res.locals.ewbMode = user && h.can(user, 'ewaybill') ? require('./lib/gov-api').config('EWB').mode : 'OFF';
   res.locals.agreementAlerts = user && h.can(user, 'agreements') && req.method === 'GET' ? require('./lib/warehouse').agreementAlerts() : [];
   if (user) {
     res.locals.branches = db.prepare('SELECT id, code, name FROM branches WHERE active = 1 ORDER BY name').all();
     res.locals.workingBranch = db.prepare('SELECT * FROM branches WHERE id = ?').get(req.session.branchId);
     res.locals.allBranches = h.allBranches(user);
   }
-  req.flash = (type, msg) => { req.session.flash = { type, msg }; };
+  // Several messages can be shown together (e.g. "manifest created" and the e-way bill portal result)
+  req.flash = (type, msg) => { const f = req.session.flash; const list = Array.isArray(f) ? f : f ? [f] : []; req.session.flash = [...list.filter((x) => x.msg !== msg), { type, msg }]; };
   next();
 });
 
@@ -92,6 +106,7 @@ app.use('/track', require('./routes/track'));
 
 // Everything else needs a login
 app.use(requireLogin);
+app.use(require('./lib/page-views').middleware); // who opened which screen / report / file, and when
 app.use('/', require('./routes/dashboard'));
 app.use('/masters', require('./routes/masters'));
 app.use('/users', require('./routes/users'));
@@ -110,6 +125,10 @@ app.use('/einvoice', require('./routes/einvoice'));
 app.use('/billing', require('./routes/billing'));
 app.use('/receipts', require('./routes/receipts'));
 app.use('/reports', require('./routes/reports'));
+app.use('/settings/gov-api', require('./routes/govapi'));
+app.use('/settings/tracking', require('./routes/tracking-settings'));
+app.use('/tracking', require('./routes/tracking'));
+app.use('/ewaybill', require('./routes/ewaybill'));
 app.use('/settings', require('./routes/settings'));
 app.use('/import', require('./routes/import'));
 app.use('/accounts', require('./routes/accounts'));
@@ -127,6 +146,8 @@ const trail = require('./lib/audit-trail').install();
 if (trail.changed.length) console.log(`Audit trail: logging ${trail.tables} tables (updated: ${trail.changed.length}).`);
 // Daily backup of the books (Rule 3(5)): kept in data/backups (or BACKUP_DIR)
 if (process.env.AUTO_BACKUP !== 'off') require('./lib/backup').schedule();
+if (process.env.TRACKING_POLL !== 'off') require('./lib/tracking').schedule(); // fetches locations of trips being tracked
+if (process.env.EWB_AUTO_EXTEND !== 'off') require('./lib/ewb-api').schedule(); // extends queued e-way bills when their window opens
 
 app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'This page does not exist.' }));
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars

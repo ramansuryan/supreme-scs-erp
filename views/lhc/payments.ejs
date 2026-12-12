@@ -2,11 +2,10 @@
 <div class="page-head"><h1>Pending lorry hire payments</h1></div>
 <% [['Advance to pay (ATH)', advance, 'advance'], ['Balance to pay (BTH)', balance, 'balance']].forEach(([label, rows, kind]) => { %>
 <div class="card mb-3"><div class="card-header"><%= label %> — <%= rows.length %> challans</div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
-<thead><tr><th>LHC no.</th><th>Date</th><th>Vendor</th><th>Vehicle</th><th>Route</th><th>Vehicle arrived?</th><th>Payable at</th><th class="num">Due ₹</th><th></th></tr></thead>
-<tbody><% rows.forEach(l => { const due = kind === 'advance' ? l.advance_amount : l.payment_due; %><tr>
+<thead><tr><th>LHC no.</th><th>Date</th><th>Vendor</th><th>Vehicle</th><th>Route</th><th>Vehicle arrived?</th><th class="num">Due ₹</th><th></th></tr></thead>
+<tbody><% rows.forEach(l => { const due = kind === 'advance' ? l.advance_amount : l.net_payable - l.advance_paid - l.balance_paid; %><tr>
 <td><%= l.lhc_no %></td><td><%= h.fmtDate(l.lhc_date) %></td><td><%= l.vendor_name %></td><td><%= l.vehicle_no || '' %></td><td><%= l.from_name || '' %> → <%= l.to_name || '' %></td>
-<td><%= l.manifest_id ? (l.manifest_status === 'ARRIVED' ? 'Yes' : 'No') : 'n/a' %></td><td><%= kind === 'balance' ? l.payment_branch_name || '' : '' %></td>
-<td class="num fw-bold"><%= h.money(due) %></td><td><a class="btn btn-sm btn-outline-primary" href="/lhc/<%= l.id %>">Pay</a></td></tr><% }) %>
-<% if (!rows.length) { %><tr><td colspan="9" class="text-muted text-center py-3">Nothing pending.</td></tr><% } %></tbody></table></div></div>
+<td><%= l.manifest_id ? (l.manifest_status === 'ARRIVED' ? 'Yes' : 'No') : 'n/a' %></td><td class="num fw-bold"><%= h.money(due) %></td><td><a class="btn btn-sm btn-outline-primary" href="/lhc/<%= l.id %>">Pay</a></td></tr><% }) %>
+<% if (!rows.length) { %><tr><td colspan="8" class="text-muted text-center py-3">Nothing pending.</td></tr><% } %></tbody></table></div></div>
 <% }) %>
 <%- include('../partials/footer') %>

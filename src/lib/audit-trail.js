@@ -20,7 +20,7 @@ CREATE TRIGGER IF NOT EXISTS gr_events_no_update BEFORE UPDATE ON gr_events BEGI
 CREATE TRIGGER IF NOT EXISTS gr_events_no_delete BEFORE DELETE ON gr_events BEGIN SELECT RAISE(ABORT, 'GR tracking history cannot be deleted.'); END;`);
 
 // Tables not logged: the logs themselves (protected above), login sessions, and internal SQLite tables
-const SKIP = new Set(['edit_log', 'audit_log', 'gr_events', 'sessions', 'sqlite_sequence']);
+const SKIP = new Set(['edit_log', 'audit_log', 'gr_events', 'sessions', 'sqlite_sequence', 'gov_api_tokens', 'gov_api_log', 'tracking_pings', 'tracking_log', 'tracking_trips', 'login_attempts', 'page_views', 'otp_challenges']); // location churn; trip start / stop go to the activity log
 const SKIP_COLS = { import_batches: ['rows'] };
 const MASK_COLS = { users: ['password_hash'] };
 // Document number shown against each change (child rows carry their parent's number)
@@ -39,7 +39,7 @@ const LABEL = {
   drs: 'Delivery run sheet', drs_items: 'DRS line', fpas: 'Freight payment advice', fpa_lines: 'FPA line', contracts: 'Contract', tariff_rates: 'Tariff line',
   customers: 'Customer', vendors: 'Vendor', vehicles: 'Vehicle', drivers: 'Driver', branches: 'Branch', accounts: 'Ledger', account_groups: 'Ledger group',
   users: 'User', roles: 'Role & rights', company: 'Company settings', doc_series: 'Document numbering', tds_entries: 'TDS entry', tds_challans: 'TDS challan',
-  tds_sections: 'TDS head', warehouse_agreements: 'Warehouse agreement (confidential)', warehouses: 'Warehouse', warehouse_ledgers: 'Warehouse ledger', gst_returns: 'GST return', gstr2b_lines: 'GSTR-2B line', import_batches: 'Import',
+  tds_sections: 'TDS head', gov_api_config: 'Government portal API settings', gov_api_users: 'Government portal API user', ewb_updates: 'E-way bill Part B update', warehouse_agreements: 'Warehouse agreement (confidential)', warehouses: 'Warehouse', warehouse_ledgers: 'Warehouse ledger', gst_returns: 'GST return', gstr2b_lines: 'GSTR-2B line', import_batches: 'Import',
 };
 const q = (c) => `"${c.replace(/"/g, '""')}"`;
 function triggerSql(table) {
