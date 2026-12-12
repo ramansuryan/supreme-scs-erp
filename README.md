@@ -152,6 +152,21 @@ Upgrading from the version without accounts posts all existing bills, receipts, 
 
 A cloud server (AWS Lightsail / EC2 Mumbai, Azure, DigitalOcean Bangalore, E2E, any Ubuntu 22.04/24.04 VPS) with **2 vCPU, 4 GB RAM, 40 GB disk** and a **fixed public IP** is plenty. Point a sub-domain (e.g. `erp.supremescs.com`) at that IP.
 
+### Collaborating and automatic deployment
+
+Use GitHub pull requests instead of giving everyone VPS access:
+
+1. Add collaborators under **GitHub → Repository → Settings → Collaborators**.
+2. Protect `master`: require a pull request, one approval, and passing **CI** checks.
+3. Contributors create `feature/<name>` branches, run `npm test`, open a pull request, and merge only after approval.
+4. Add these repository secrets under **Settings → Secrets and variables → Actions**:
+   - `VPS_HOST`: public VPS IP or host name
+   - `VPS_USER`: deployment SSH user (normally `root`)
+   - `VPS_SSH_KEY`: private SSH key for a dedicated deploy account
+5. Create a GitHub **production** environment for manual deployment approval if desired.
+
+After a successful `master` CI run, the `Deploy master to Hostinger VPS` workflow creates an on-server database backup, pulls the exact approved commit, rebuilds Docker, restarts the ERP, and checks `https://supremeerp.tech/login`. Any contributor can prepare or review code, but only the approved `master` branch and the production environment can deploy.
+
 **Option A — Docker (recommended)**
 
 ```bash
