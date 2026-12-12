@@ -23,17 +23,16 @@ fi
 
 cd /opt/supreme-erp
 if [ ! -f .env ]; then
-  cat > .env <<'EOF'
-PORT=3000
-SESSION_SECRET=REPLACE_WITH_RANDOM_SECRET
-ADMIN_PASSWORD=REPLACE_WITH_STRONG_PASSWORD
-DATA_DIR=/data
-COOKIE_SECURE=true
-APP_URL=https://supremeerp.tech
-NODE_ENV=production
-EOF
-  echo "Created /opt/supreme-erp/.env with placeholders. Update it before continuing."
-  exit 2
+  SESSION_SECRET="$(openssl rand -hex 32)"
+  read -r -s -p "Enter a strong ADMIN_PASSWORD: " ADMIN_PASSWORD
+  echo
+  if [ -z "$ADMIN_PASSWORD" ]; then
+    echo "ADMIN_PASSWORD cannot be empty."
+    exit 2
+  fi
+  printf 'PORT=3000\nSESSION_SECRET=%s\nADMIN_PASSWORD=%s\nDATA_DIR=/data\nCOOKIE_SECURE=true\nAPP_URL=https://supremeerp.tech\nNODE_ENV=production\n' \
+    "$SESSION_SECRET" "$ADMIN_PASSWORD" > .env
+  chmod 600 .env
 fi
 
 docker compose pull caddy
