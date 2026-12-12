@@ -52,6 +52,14 @@ const br = (code) => db.prepare('SELECT id FROM branches WHERE code = ?').get(co
     await a.get('/login');
     let r = await a.post('/login', { username: 'admin', password: 'wrong' }, { allowError: true });
     assert.equal(r.status, 401); ok('wrong password rejected');
+    db.prepare(`UPDATE users SET email = 'admin@example.com', phone = '9811111111' WHERE username = 'admin'`).run();
+    r = await a.post('/forgot-password', { username: 'admin', email: 'wrong@example.com', phone: '9811111111' }, { allowError: true });
+    assert.equal(r.status, 400); ok('forgot-password verification rejects mismatched details');
+    r = await a.post('/forgot-password', { username: 'admin', email: 'admin@example.com', phone: '9811111111' });
+    assert.equal(r.location, '/reset-password'); ok('forgot-password verification opens reset form');
+    r = await a.post('/reset-password', { password: 'Reset#2026', confirm: 'Reset#2026' });
+    assert.equal(r.status, 200); ok('forgot-password updates the database password');
+    db.prepare(`UPDATE users SET password_hash = ?, must_change_pw = 1 WHERE username = 'admin'`).run(require('bcryptjs').hashSync('admin123', 10));
     r = await a.post('/login', { username: 'admin', password: 'admin123' });
     assert.match(r.location, /\/password\?first=1/); ok('first login forces password change');
     r = await a.get('/');

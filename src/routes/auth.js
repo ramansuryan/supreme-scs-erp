@@ -48,6 +48,71 @@ router.post('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/login'));
 });
 
+const resetAttempts = new Map();
+function resetThrottled(key) {
+  const a = resetAttempts.get(key);
+  if (!a) return false;
+  if (Date.now() - a.first > 15 * 60 * 1000) { resetAttempts.delete(key); return false; }
+  return a.count >= 5;
+}
+function resetFail(key) {
+  const a = resetAttempts.get(key) || { count: 0, first: Date.now() };
+  a.count++;
+  resetAttempts.set(key, a);
+}
+
+router.get('/forgot-password', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  res.render('forgot-password', { title: 'Forgot password', error: null });
+});
+
+router.post('/forgot-password', (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const phone = String(req.body.phone || '').replace(/\D/g, '');
+  const key = req.ip + '|' + username;
+  if (resetThrottled(key)) {
+    return res.status(429).render('forgot-password', { title: 'Forgot password', error: 'Too many attempts. Try again in 15 minutes.' });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE lower(username) = ? AND active = 1').get(username);
+  const savedEmail = u && u.email ? String(u.email).trim().toLowerCase() : '';
+  const savedPhone = u && u.phone ? String(u.phone).replace(/\D/g, '') : '';
+  if (!u || !savedEmail || !savedPhone || email !== savedEmail || phone !== savedPhone) {
+    resetFail(key);
+    return res.status(400).render('forgot-password', { title: 'Forgot password', error: 'The username, email and phone do not match an active account.' });
+  }
+  resetAttempts.delete(key);
+  req.session.passwordResetUserId = u.id;
+  res.redirect('/reset-password');
+});
+
+router.get('/reset-password', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  if (!req.session.passwordResetUserId) return res.redirect('/forgot-password');
+  res.render('reset-password', { title: 'Reset password', error: null });
+});
+
+router.post('/reset-password', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  const userId = Number(req.session.passwordResetUserId);
+  if (!userId) return res.redirect('/forgot-password');
+  const u = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(userId);
+  if (!u) {
+    delete req.session.passwordResetUserId;
+    return res.redirect('/forgot-password');
+  }
+  const { password, confirm } = req.body;
+  let error = null;
+  if (!password || password.length < 8) error = 'New password must be at least 8 characters.';
+  else if (password !== confirm) error = 'New passwords do not match.';
+  else if (bcrypt.compareSync(String(password), u.password_hash)) error = 'New password must be different.';
+  if (error) return res.render('reset-password', { title: 'Reset password', error });
+  db.prepare('UPDATE users SET password_hash = ?, must_change_pw = 0 WHERE id = ?').run(bcrypt.hashSync(String(password), 10), u.id);
+  h.audit(req, 'RESET_PASSWORD', 'user', u.id);
+  delete req.session.passwordResetUserId;
+  res.render('login', { title: 'Login', error: null, next: '/', success: 'Password reset successfully. Please log in.' });
+});
+
 router.get('/password', (req, res) => {
   if (!req.session.user) return res.redirect('/login');
   res.render('password', { title: 'Change password', error: null, first: !!req.query.first });
