@@ -16,7 +16,7 @@ fi
 install -d -m 0755 /opt/supreme-erp
 if [ -d /opt/supreme-erp/.git ]; then
   git -C /opt/supreme-erp fetch origin
-  git -C /opt/supreme-erp reset --hard origin/main
+  git -C /opt/supreme-erp reset --hard origin/master
 else
   git clone https://github.com/ramansuryan/supreme-scs-erp.git /opt/supreme-erp
 fi
