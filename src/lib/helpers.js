@@ -117,12 +117,24 @@ function grEvent(req, grId, event, branchId, details) {
 function toCSV(columns, rows) {
   const esc = (v) => {
     if (v === null || v === undefined) return '';
-    const s = String(v);
+    let s = String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const lines = [columns.map((c) => esc(c.label)).join(',')];
   for (const r of rows) lines.push(columns.map((c) => esc(r[c.key])).join(','));
-  return '﻿' + lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+// Validate outbound API base URLs (SSRF + plaintext HTTP guard)
+function isSafeApiUrl(raw, { requireHttps = false } = {}) {
+  let u;
+  try { u = new URL(raw); } catch { return false; }
+  if (requireHttps ? u.protocol !== 'https:' : !['https:', 'http:'].includes(u.protocol)) return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.local') || host === '0.0.0.0' || host === '::1') return false;
+  if (/^(127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
+  return true;
 }
 
 function token() { return crypto.randomBytes(24).toString('hex'); }
@@ -130,5 +142,5 @@ function token() { return crypto.randomBytes(24).toString('hex'); }
 module.exports = {
   nowLocal,
   today, fyOf, fyLabel, addDays, daysBetween, fmtDate, nextDocNo, r2, money, num, amountInWords,
-  ROLES, roleLabel, can, allBranches, audit, grEvent, toCSV, token,
+  ROLES, roleLabel, can, allBranches, audit, grEvent, toCSV, isSafeApiUrl, token,
 };
