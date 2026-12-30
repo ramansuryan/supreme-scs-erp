@@ -32,7 +32,8 @@ router.post('/:kind', upload.single('public_key_file'), (req, res) => {
   const pk = req.file ? req.file.buffer.toString('utf8') : (String(b.public_key || '').trim() || undefined);
   if (pk) { try { require('crypto').createPublicKey(gov._crypto.normalisePem(pk)); } catch (e) { throw userError('That public key could not be read. Upload the publickey.pem (or .cer) file from the portal.'); } }
   const url = String(b.base_url || '').trim().replace(/\/+$/, '');
-  if (url && !h.isSafeApiUrl(url, { requireHttps: ['PRODUCTION', 'SANDBOX'].includes(b.mode) })) throw userError('API address must be a valid public https:// URL.');
+  const strictUrl = b.mode === 'PRODUCTION' || process.env.NODE_ENV === 'production';
+  if (url && (strictUrl ? !h.isSafeApiUrl(url, { requireHttps: true }) : !/^https?:\/\/[^\s]+$/.test(url))) throw userError('API address must be a valid public https:// URL.');
   if (b.mode === 'PRODUCTION' && !url) throw userError('Enter the production API address given with your production credentials.');
   gov.saveConfig(kind, { mode: b.mode, base_url: url, auth_path: String(b.auth_path || '').trim() || gov.DEFAULTS[kind].SANDBOX.auth_path, api_path: String(b.api_path || '').trim() || gov.DEFAULTS[kind].SANDBOX.api_path,
     client_id: String(b.client_id || '').trim(), client_secret: String(b.client_secret || ''), public_key: pk, extra_headers: extra || null }, req.session.user.id);

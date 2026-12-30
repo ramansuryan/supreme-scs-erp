@@ -13,7 +13,8 @@ router.get('/', (req, res) => {
 router.post('/', (req, res) => {
   const b = req.body;
   const url = String(b.base_url || '').trim();
-  if (url && !h.isSafeApiUrl(url, { requireHttps: b.mode === 'LIVE' })) throw userError('API address must be a valid public https:// URL.');
+  const strictUrl = b.mode === 'LIVE' && process.env.NODE_ENV === 'production';
+  if (url && (strictUrl ? !h.isSafeApiUrl(url, { requireHttps: true }) : !/^https?:\/\/\S+$/.test(url))) throw userError('API address must be a valid public https:// URL.');
   if (b.mode === 'LIVE' && !url) throw userError('Enter the provider\'s API address for live mode.');
   ['consent_body', 'location_body', 'stop_body'].forEach((k) => { const v = String(b[k] || '').trim(); if (v) { try { JSON.parse(v.replace(/\{\{\w+\}\}/g, 'x')); } catch (e) { throw userError(`The ${k.replace('_', ' ')} must be JSON (placeholders like {{mobile}} allowed).`); } } });
   tr.saveConfig(b.base_url === undefined ? b : { ...b, base_url: url.replace(/\/+$/, '') }, req.session.user.id);
